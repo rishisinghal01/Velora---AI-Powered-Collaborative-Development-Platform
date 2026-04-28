@@ -12,13 +12,10 @@ const io = new Server(server,{
     cors:'*',  
 });
 
+app.set('io', io);
+
 io.use(async (socket, next) => {
   try {
-    const projectId=socket.handshake.query.projectId;
-    if(!mongoose.Types.ObjectId.isValid(projectId)){
-        return next(Error("Invalid projectid"))
-    }
-    socket.project =await projectModel.findById(projectId);
     const token = socket.handshake.auth?.token || socket.handshake.authorization?.split(' ')[1];
     if (!token) return next(new Error("Authorization Error"));
 
@@ -26,42 +23,132 @@ io.use(async (socket, next) => {
     if (!decoded) return next(new Error("Authorization Error"));
 
     socket.user = decoded;
+
+    const projectId = socket.handshake.query.projectId;
+    if (projectId && projectId !== 'undefined') {
+        if(!mongoose.Types.ObjectId.isValid(projectId)){
+            return next(Error("Invalid projectid"))
+        }
+        socket.project = await projectModel.findById(projectId);
+        if (!socket.project) {
+            return next(new Error("Project not found"));
+        }
+    }
+    
     next();
   } catch (err) {
     next(err);
   }
 });
 
+const roomUsers = new Map(); // roomId -> Map(socket.id -> user)
+
 io.on('connection', (socket) => {
   console.log('A user connected');
-  socket.roomid=socket.project._id.toString();
-   socket.join(socket.roomid);
-  socket.on("project-message", async (data) => {
-  const message = data.message;
-  const aiIsPresentINMessage = message.includes("@ai");
+  
+  if (socket.project) {
+      socket.roomid = socket.project._id.toString();
+      socket.join(socket.roomid);
 
-  if (aiIsPresentINMessage) {
-    const prompt = message.replace("@ai", "").trim();
-    const result = await generateResult(prompt);
+      if (!roomUsers.has(socket.roomid)) {
+          roomUsers.set(socket.roomid, new Map());
+      }
+      
+      roomUsers.get(socket.roomid).set(socket.id, {
+          _id: socket.user.id || socket.user._id,
+          email: socket.user.email
+      });
 
-    // send AI response back to the sender
-    io.to(socket.roomid).emit('project-message',{message:result,
-        sender:{
-            _id:'ai',
-            email:'Ai'
-        }
-    })
-    return; // stop further broadcast
+      // Emit unique online users
+      const uniqueUsers = Array.from(new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values());
+      
+      // Use a slight timeout to ensure the client's listener is registered
+      setTimeout(() => {
+          io.to(socket.roomid).emit("online-users", uniqueUsers);
+      }, 100);
   }
 
-  // if not AI, broadcast to others
-  socket.broadcast.to(socket.roomid).emit("project-message", data);
-});
+  socket.on("project-message", async (data) => {
+    try {
+      const message = data.message;
+      if (!message) return;
 
+      // Save user's message to DB
+      await projectModel.findByIdAndUpdate(socket.roomid, {
+          $push: { messages: data }
+      });
+
+      // unconditionally broadcast to others so they can see the user's prompt
+      socket.broadcast.to(socket.roomid).emit("project-message", data);
+
+      const aiIsPresentINMessage = typeof message === 'string' && message.includes("@ai");
+
+      if (aiIsPresentINMessage) {
+        const prompt = message.replace("@ai", "").trim();
+        
+        let result;
+        try {
+          result = await generateResult(prompt);
+        } catch (apiError) {
+          console.error("AI Generation Error:", apiError.message);
+          import('fs').then(fs => fs.writeFileSync('ai_error.log', apiError.stack || apiError.message));
+          
+          const fallbackMessage = {
+            message: JSON.stringify({ text: "Sorry, the AI is currently experiencing high demand. Spikes are usually temporary. Please try again later." }),
+            sender: {
+                _id: 'ai',
+                email: 'Ai'
+            }
+          };
+          
+          io.to(socket.roomid).emit('project-message', fallbackMessage);
+          return;
+        }
+
+        try {
+          const aiMessage = {
+              message: result,
+              sender: {
+                  _id: 'ai',
+                  email: 'Ai'
+              }
+          };
+
+          // Save AI's message to DB
+          await projectModel.findByIdAndUpdate(socket.roomid, {
+              $push: { messages: aiMessage }
+          });
+
+          // send AI response back to everyone in the room
+          io.to(socket.roomid).emit('project-message', aiMessage);
+        } catch (dbError) {
+          console.error("DB Update Error for AI message:", dbError);
+        }
+      }
+    } catch (error) {
+      console.error("Error in project-message handler:", error);
+    }
+  });
+
+
+  socket.on("file-tree-update", (data) => {
+    socket.broadcast.to(socket.roomid).emit("file-tree-update", data);
+  });
 
   socket.on('disconnect', () => {
     console.log('A user disconnected');
-    socket.leave(socket.roomid)
+    if (socket.project) {
+        if (roomUsers.has(socket.roomid)) {
+            roomUsers.get(socket.roomid).delete(socket.id);
+            const uniqueUsers = Array.from(new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values());
+            io.to(socket.roomid).emit("online-users", uniqueUsers);
+            
+            if (roomUsers.get(socket.roomid).size === 0) {
+                roomUsers.delete(socket.roomid);
+            }
+        }
+        socket.leave(socket.roomid);
+    }
   });
 });
 

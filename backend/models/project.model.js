@@ -14,9 +14,13 @@ users: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: "User"
 }],
-filetree:{
-    type:Object,
-    default:{}
+fileTree: {
+    type: Object,
+    default: {}
+},
+messages: {
+    type: Array,
+    default: []
 },
 
 });

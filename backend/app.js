@@ -16,6 +16,16 @@ app.use("/users",userRoutes);
 app.use('/ai',aiRoutes);
 app.use('/projects',projectRoutes);
 app.use(express.urlencoded({extended:true}))
+import fs from 'fs';
+if (!fs.existsSync('uploads')) {
+    fs.mkdirSync('uploads');
+}
+
+app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+}, express.static('uploads'));
+
 app.get("/",function(req,res){
     res.send("hey");
 })

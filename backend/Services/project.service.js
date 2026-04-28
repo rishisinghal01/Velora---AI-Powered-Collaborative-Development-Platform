@@ -116,5 +116,53 @@ export const updateFileTree = async ({ projectId, fileTree }) => {
     return project;
 }
 
+export const removeUserFromProject = async ({ projectId, userIdToRemove, userId }) => {
+    if (!projectId) throw new Error("projectId is required");
+    if (!mongoose.Types.ObjectId.isValid(projectId)) throw new Error("Invalid projectId");
+    if (!userIdToRemove) throw new Error("userIdToRemove is required");
+    if (!mongoose.Types.ObjectId.isValid(userIdToRemove)) throw new Error("Invalid userIdToRemove");
+    if (!userId) throw new Error("userId is required");
+    if (!mongoose.Types.ObjectId.isValid(userId)) throw new Error("Invalid userId");
 
-export default { createProject, getAllProjectByUserId, addUserToProject, getProjectById,updateFileTree }; // <-- add default export for your controller import
+    const project = await projectModel.findOne({
+        _id: projectId,
+        users: userId
+    });
+
+    if (!project) {
+        throw new Error("User does not belong to this project");
+    }
+
+    const updatedProject = await projectModel.findOneAndUpdate({
+        _id: projectId
+    }, {
+        $pull: {
+            users: userIdToRemove
+        }
+    }, {
+        new: true
+    }).populate("users");
+
+    return updatedProject;
+}
+
+export const deleteProject = async ({ projectId, userId }) => {
+    if (!projectId) throw new Error("projectId is required");
+    if (!mongoose.Types.ObjectId.isValid(projectId)) throw new Error("Invalid projectId");
+    if (!userId) throw new Error("userId is required");
+
+    const project = await projectModel.findOne({
+        _id: projectId,
+        users: userId
+    });
+
+    if (!project) {
+        throw new Error("User does not belong to this project");
+    }
+
+    await projectModel.findByIdAndDelete(projectId);
+    return project;
+}
+
+
+export default { createProject, getAllProjectByUserId, addUserToProject, getProjectById, updateFileTree, removeUserFromProject, deleteProject };

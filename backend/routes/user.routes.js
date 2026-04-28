@@ -11,7 +11,14 @@ router.post("/login",
     body('email').isEmail().withMessage('Invalid email format'),
     body('password').notEmpty().withMessage('Password is required'),
     userController.loginUserController)
+
+router.post("/metamask-login", userController.metamaskLoginController);
+
 router.get("/profile",authMiddleware.authUser,userController.profileController);
 router.get("/logout",authMiddleware.authUser,userController.logoutcontroller)
-router.get("/all",authMiddleware.authUser,userController.getAllUserController)
+router.get("/all",authMiddleware.authUser,userController.getAllUserController);
+
+router.post("/award-xp", authMiddleware.authUser, userController.awardXp);
+router.get("/leaderboard", userController.getLeaderboard); // Public endpoint so anyone can view it
+
 export default router;
