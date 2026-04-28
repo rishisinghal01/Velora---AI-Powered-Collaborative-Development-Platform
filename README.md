@@ -64,8 +64,10 @@ Modern software development is heavily fragmented. Developers lose countless hou
 - **Gamified Leaderboard:** Earn XP based on problem difficulty (Easy, Medium, Hard) and climb the real-time global Web3 leaderboard.
 
 <div align="center">
-  <img src="./public/media__1777393429973.png" alt="Velora Features" width="850" style="border-radius: 12px; margin-top: 10px;" />
+  <img src="./public/media__1777397574039.png" alt="Velora Practice Arena" width="850" style="border-radius: 12px; margin-top: 10px;" />
 </div>
+
+
 
 ---
 
