@@ -5,6 +5,9 @@ import { Link } from 'react-router-dom';
 import axios from '../config/axios';
 import Markdown from 'markdown-to-jsx';
 import problemsData from '../data/problems.json';
+import { motion, AnimatePresence } from 'framer-motion';
+import metamaskIcon from '../assets/metamask.svg';
+import { playSuccessSound, playErrorSound, playClickSound } from '../utils/sounds';
 
 const topics = ["All Topics", ...new Set(problemsData.map(p => p.topic))];
 const difficulties = ["All Difficulties", "Easy", "Medium", "Hard"];
@@ -86,6 +89,12 @@ const Practice = () => {
         details: results
       });
 
+      if (passedAll) {
+          playSuccessSound();
+      } else {
+          playErrorSound();
+      }
+
       if (passedAll && user) {
           try {
               const xpRes = await axios.post("/users/award-xp", {
@@ -102,6 +111,7 @@ const Practice = () => {
       }
 
     } catch (err) {
+      playErrorSound();
       setTestResults({
         passedAll: false,
         error: err.response?.data?.error || err.message
@@ -169,22 +179,44 @@ Return ONLY the JSON.
   if (!isWeb3User) {
     return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-[#09090b] text-white p-6">
-            <div className="w-24 h-24 bg-yellow-500/10 rounded-full flex items-center justify-center mb-6">
+            <motion.div 
+               initial={{ opacity: 0, scale: 0.8 }}
+               animate={{ opacity: 1, scale: 1 }}
+               transition={{ duration: 0.5 }}
+               className="w-24 h-24 bg-yellow-500/10 rounded-full flex items-center justify-center mb-6"
+            >
                 <i className="ri-lock-2-fill text-5xl text-yellow-500 drop-shadow-[0_0_15px_rgba(234,179,8,0.5)]"></i>
-            </div>
-            <h1 className="text-4xl font-black mb-4">Web3 Access Required</h1>
-            <p className="text-gray-400 max-w-lg text-center mb-8">
+            </motion.div>
+            <motion.h1 
+               initial={{ opacity: 0, y: 20 }}
+               animate={{ opacity: 1, y: 0 }}
+               transition={{ duration: 0.5, delay: 0.1 }}
+               className="text-4xl font-black mb-4"
+            >
+               Web3 Access Required
+            </motion.h1>
+            <motion.p 
+               initial={{ opacity: 0, y: 20 }}
+               animate={{ opacity: 1, y: 0 }}
+               transition={{ duration: 0.5, delay: 0.2 }}
+               className="text-gray-400 max-w-lg text-center mb-8"
+            >
                 The Practice Arena is exclusively for Web3 developers. You must connect your MetaMask wallet to participate, run code, and earn XP.
-            </p>
-            <div className="flex gap-4">
+            </motion.p>
+            <motion.div 
+               initial={{ opacity: 0, y: 20 }}
+               animate={{ opacity: 1, y: 0 }}
+               transition={{ duration: 0.5, delay: 0.3 }}
+               className="flex gap-4"
+            >
                 <Link to="/" className="px-6 py-3 border border-white/10 rounded-xl hover:bg-white/5 transition-colors font-bold text-sm">
                     Back to Home
                 </Link>
                 <Link to="/login" className="px-6 py-3 bg-[#a3e635] text-black rounded-xl hover:bg-[#bbf7d0] transition-colors font-bold text-sm shadow-[0_0_15px_rgba(163,230,53,0.3)] flex items-center gap-2">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg" alt="MetaMask" className="w-4 h-4" />
+                    <img src={metamaskIcon} alt="MetaMask" className="w-4 h-4" />
                     Connect MetaMask
                 </Link>
-            </div>
+            </motion.div>
         </div>
     );
   }
@@ -213,20 +245,20 @@ Return ONLY the JSON.
         </div>
         <div className="flex items-center gap-4">
            <button 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => { playClickSound(); setIsModalOpen(true); }}
               className="px-4 py-1.5 text-sm font-bold text-white uppercase transition-all rounded bg-[#18181b] border border-white/10 hover:bg-white/5 flex items-center gap-2"
            >
              <i className="ri-list-check"></i> Browse Problems
            </button>
            <button 
-              onClick={handleRunCode}
+              onClick={() => { playClickSound(); handleRunCode(); }}
               disabled={isRunning}
               className="px-5 py-1.5 text-sm font-bold text-black uppercase transition-all rounded bg-white hover:bg-gray-200 disabled:opacity-50"
            >
              {isRunning ? 'Running...' : 'Run Code'}
            </button>
            <button 
-              onClick={handleRunCode}
+              onClick={() => { playClickSound(); handleRunCode(); }}
               disabled={isRunning}
               className="px-5 py-1.5 text-sm font-bold text-black uppercase transition-all rounded bg-[#a3e635] hover:bg-[#bbf7d0] hover:shadow-[0_0_10px_rgba(163,230,53,0.3)] disabled:opacity-50"
            >
@@ -322,7 +354,7 @@ Return ONLY the JSON.
              {testResults && !testResults.passedAll && (
                <div className="absolute bottom-4 right-4 z-10">
                   <button 
-                     onClick={handleAiFix}
+                     onClick={() => { playClickSound(); handleAiFix(); }}
                      disabled={isAiFixing}
                      className="px-4 py-2 bg-[#111113] border border-[#a3e635] text-[#a3e635] rounded-full text-sm font-bold flex items-center gap-2 hover:bg-[#a3e635]/10 transition-colors shadow-lg"
                   >
@@ -421,9 +453,21 @@ Return ONLY the JSON.
       </div>
 
       {/* Problem Selection Modal */}
+      <AnimatePresence>
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-6">
-            <div className="bg-[#111113] border border-white/10 shadow-2xl rounded-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+        <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-6"
+        >
+            <motion.div 
+                initial={{ scale: 0.95, y: 20 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 20 }}
+                transition={{ duration: 0.2 }}
+                className="bg-[#111113] border border-white/10 shadow-2xl rounded-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden"
+            >
                 <div className="flex items-center justify-between p-6 border-b border-white/5 bg-[#18181b]">
                     <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
                         <i className="ri-list-check text-[#a3e635]"></i> Problem Database
@@ -495,9 +539,10 @@ Return ONLY the JSON.
                         </div>
                     )}
                 </div>
-            </div>
-        </div>
+            </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
     </div>
   );

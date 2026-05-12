@@ -4,16 +4,17 @@ import { UserContext } from '../context/user.context'
 
 const UserAuth = ({ children }) => {
     const { user } = useContext(UserContext)
-    const token = localStorage.getItem('token')
+    const storedToken = localStorage.getItem('token')
+    const storedUser = localStorage.getItem('user')
     const navigate = useNavigate()
 
     useEffect(() => {
-        if (!token || !user) {
+        if (!storedToken || !storedUser) {
             navigate('/login')
         }
-    }, [token, user, navigate])
+    }, [storedToken, storedUser, navigate])
 
-    if (!token || !user) {
+    if (!storedToken || !storedUser) {
         return null;
     }
 

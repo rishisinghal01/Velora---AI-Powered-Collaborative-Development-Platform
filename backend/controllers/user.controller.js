@@ -41,6 +41,34 @@ export const metamaskLoginController = async (req, res) => {
     }
 };
 
+export const googleLoginController = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ error: "Email is required" });
+        }
+
+        let user = await userModel.findOne({ email });
+
+        if (!user) {
+            // Create user with a dummy secure password
+            const dummyPassword = Math.random().toString(36).slice(-8) + Date.now();
+            user = await userService.createUser({
+                email: email,
+                password: dummyPassword
+            });
+        }
+
+        const token = user.generateJWT();
+        delete user._doc.password;
+
+        res.status(200).json({ user, token });
+    } catch (err) {
+        console.error("Google Login Error:", err);
+        res.status(500).json({ error: "Google Authentication failed" });
+    }
+};
+
 export const createUserController = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {

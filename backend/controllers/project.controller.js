@@ -306,7 +306,7 @@ ${code}
 
 Return ONLY the markdown report.
 `;
-        const result = await generateResult(prompt);
+        const result = await generateDocResult(prompt);
         res.status(200).json({ report: result });
     } catch (err) {
         console.error(err);

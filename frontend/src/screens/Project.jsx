@@ -11,6 +11,7 @@ import Markdown from "markdown-to-jsx";
 import hljs from "highlight.js";
 import { getWebContainer } from "../config/webcontainer";
 import Editor from "@monaco-editor/react";
+import TerminalComponent from "../components/TerminalComponent";
 
 function SyntaxHighlightedCode(props) {
   const ref = useRef(null);
@@ -423,6 +424,57 @@ const Project = () => {
       }
   };
 
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleSyncExplorer = async () => {
+     if (!webContainer) return;
+     setIsSyncing(true);
+     
+     const buildTreeFromFs = async (path = '') => {
+        let tree = {};
+        try {
+           const entries = await webContainer.fs.readdir(path || '/', { withFileTypes: true });
+           for (const entry of entries) {
+               if (['node_modules', '.npm', 'dist', '.git'].includes(entry.name)) continue;
+               
+               const fullPath = path ? `${path}/${entry.name}` : entry.name;
+               if (entry.isDirectory()) {
+                   tree[entry.name] = { directory: await buildTreeFromFs(fullPath) };
+               } else {
+                   if (!fullPath.match(/\.(png|jpe?g|gif|svg|ico|mp4|webm|wav|mp3|zip|pdf|exe|dll)$/i)) {
+                       try {
+                           const contents = await webContainer.fs.readFile(fullPath, 'utf-8');
+                           tree[entry.name] = { file: { contents } };
+                       } catch (e) {
+                           console.log(`Failed to read file ${fullPath}`, e);
+                       }
+                   } else {
+                       tree[entry.name] = { file: { contents: "/* Binary file not displayable */" } };
+                   }
+               }
+           }
+        } catch (e) {
+            console.error("Failed to read", path, e);
+        }
+        return tree;
+     };
+
+     try {
+         const syncedTree = await buildTreeFromFs();
+         if (Object.keys(syncedTree).length === 0) {
+             setAlertModal({ isOpen: true, type: 'warning', message: "WebContainer is empty. Sync aborted to prevent wiping files." });
+             setIsSyncing(false);
+             return;
+         }
+         setFileTree(syncedTree);
+         saveFileTree(syncedTree);
+     } catch (e) {
+         console.error(e);
+     } finally {
+         setIsSyncing(false);
+     }
+  };
+
   const toggleFolder = (e, path) => {
       e.stopPropagation();
       setExpandedFolders(prev => ({
@@ -577,6 +629,8 @@ const Project = () => {
   const [executionOutput, setExecutionOutput] = useState(null);
   const [customInput, setCustomInput] = useState("");
   const [showExecutionPanel, setShowExecutionPanel] = useState(false);
+  const [terminals, setTerminals] = useState([]);
+  const [activeTerminalId, setActiveTerminalId] = useState(null);
   const [isExecuting, setIsExecuting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [aiScanFeedback, setAiScanFeedback] = useState(null);
@@ -961,6 +1015,12 @@ const Project = () => {
              </h3>
              <div className="flex items-center gap-1">
                <button 
+                 onClick={handleSyncExplorer}
+                 disabled={isSyncing}
+                 className={`p-1 px-1.5 text-gray-400 hover:text-[#a3e635] hover:bg-white/5 rounded transition-colors ${isSyncing ? 'animate-spin text-[#a3e635]' : ''}`} title="Sync with Terminal">
+                 <i className="text-sm ri-refresh-line"></i>
+               </button>
+               <button 
                  onClick={() => handleCreateNewFile("")}
                  className="p-1 px-1.5 text-gray-400 hover:text-[#a3e635] hover:bg-white/5 rounded transition-colors" title="New File">
                  <i className="text-sm ri-file-add-line"></i>
@@ -1200,16 +1260,23 @@ const Project = () => {
                           setWebLoadingState(false);
                           
                           setIframeUrl(prev => {
-                              // If we already have a preferred frontend port, keep it!
-                              if (prev && (prev.includes('--5173') || prev.includes('--4173') || prev.includes('--3001'))) {
-                                  return prev;
-                              }
-                              // If this new port is a preferred frontend port, use it
-                              if ([5173, 4173, 3001, 8080].includes(port)) {
+                              // If this new port is the Vite dev server or preview, always prefer it!
+                              if ([5173, 4173].includes(port)) {
                                   return url;
                               }
-                              // If it's a backend port (3000) and we don't have anything else, use it
-                              if (!prev && port === 3000) {
+                              // If we already have a Vite frontend port, keep it
+                              if (prev && (prev.includes('--5173') || prev.includes('--4173'))) {
+                                  return prev;
+                              }
+                              // If we don't have Vite, accept other common frontend ports
+                              if ([3000, 3001, 8080].includes(port)) {
+                                  if (prev && (prev.includes('--3000') || prev.includes('--3001') || prev.includes('--8080'))) {
+                                      return prev;
+                                  }
+                                  return url;
+                              }
+                              // If it's a backend port (5000, 8000) and we don't have anything else, use it
+                              if (!prev && [5000, 8000].includes(port)) {
                                   return url;
                               }
                               // Otherwise, just return what we had or the new url
@@ -1225,7 +1292,7 @@ const Project = () => {
               )}
             </div>
           </div>
-          <div className="flex flex-grow max-w-full overflow-auto bg-[#09090b] bottom shrink relative">
+          <div className="flex flex-col flex-grow max-w-full overflow-hidden bg-[#09090b] bottom shrink relative">
             {resolveFile(fileTree, currentFile) && (
               <div className="flex-grow h-full overflow-hidden code-editor-area">
                 <Editor
@@ -1289,6 +1356,54 @@ const Project = () => {
                  </div>
               </div>
             )}
+            
+            {/* Multi-Terminal Panel */}
+            {terminals.length > 0 && (
+               <div className="h-64 border-t border-white/5 flex flex-col bg-[#09090b] shrink-0 w-full relative z-10">
+                  <div className="flex bg-[#111113] border-b border-white/5 items-center justify-between">
+                     <div className="flex overflow-x-auto scrollbar-hide">
+                        {terminals.map((term, index) => (
+                           <div 
+                              key={term.id} 
+                              onClick={() => setActiveTerminalId(term.id)}
+                              className={`flex items-center gap-2 px-4 py-2 text-xs font-mono border-r border-white/5 cursor-pointer ${activeTerminalId === term.id ? 'bg-[#18181b] text-[#a3e635] border-t-2 border-t-[#a3e635]' : 'text-gray-400 hover:bg-white/5 hover:text-gray-200 border-t-2 border-t-transparent'}`}
+                           >
+                              <span>bash {index + 1}</span>
+                              <button onClick={(e) => {
+                                 e.stopPropagation();
+                                 const newTerms = terminals.filter(t => t.id !== term.id);
+                                 setTerminals(newTerms);
+                                 if (newTerms.length > 0 && activeTerminalId === term.id) {
+                                    setActiveTerminalId(newTerms[newTerms.length - 1].id);
+                                 } else if (newTerms.length === 0) {
+                                    setActiveTerminalId(null);
+                                 }
+                              }} className="hover:text-red-400 p-1 rounded-sm">
+                                 <i className="ri-close-line"></i>
+                              </button>
+                           </div>
+                        ))}
+                     </div>
+                     <div className="flex items-center px-2">
+                        <button onClick={() => {
+                           const newId = Date.now();
+                           setTerminals(prev => [...prev, { id: newId }]);
+                           setActiveTerminalId(newId);
+                        }} className="text-gray-400 hover:text-white p-2 transition-colors">
+                           <i className="ri-add-line text-lg"></i>
+                        </button>
+                     </div>
+                  </div>
+                  <div className="flex-grow overflow-hidden relative">
+                     {terminals.map(term => (
+                        <div key={term.id} className="absolute inset-0" style={{ opacity: activeTerminalId === term.id ? 1 : 0, pointerEvents: activeTerminalId === term.id ? 'auto' : 'none' }}>
+                           {webContainer ? <TerminalComponent webContainer={webContainer} /> : null}
+                        </div>
+                     ))}
+                  </div>
+               </div>
+            )}
+            
           </div>
         </div>
 

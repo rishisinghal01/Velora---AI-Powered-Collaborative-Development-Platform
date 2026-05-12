@@ -13,6 +13,7 @@ router.post("/login",
     userController.loginUserController)
 
 router.post("/metamask-login", userController.metamaskLoginController);
+router.post("/google-login", userController.googleLoginController);
 
 router.get("/profile",authMiddleware.authUser,userController.profileController);
 router.get("/logout",authMiddleware.authUser,userController.logoutcontroller)

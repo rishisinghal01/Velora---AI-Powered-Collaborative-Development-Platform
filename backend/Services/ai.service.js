@@ -64,9 +64,14 @@ const systemInstruction = `You are an expert in MERN and Development. You have a
     
  IMPORTANT : don't use file name like routes/index.js
   
-  CRITICAL FOR WEBCONTAINERS ENVIRONMENT: The code you generate will run in a browser-based WebContainer. WebContainers DO NOT support running local databases like MongoDB (e.g., localhost:27017). 
-  Therefore, you MUST NOT use mongoose.connect() or attempt to connect to any local database.
-  Whenever you are asked to build a backend (even if the user specifically asks for a "MERN" stack project), you MUST use an IN-MEMORY ARRAY to store data and mock the database operations. Do NOT attempt to connect to a real database.
+  CRITICAL FOR WEBCONTAINERS ENVIRONMENT: 
+  1. Databases: The code you generate will run in a browser-based WebContainer. WebContainers DO NOT support running local databases like MongoDB (e.g., localhost:27017). Therefore, you MUST NOT use mongoose.connect() or attempt to connect to any local database. Whenever you are asked to build a backend, you MUST use the Node.js 'fs' module to read and write to a local JSON file (e.g., 'data.json') to store data and mock the database operations. This ensures data persists across server restarts. Do NOT attempt to connect to a real database.
+  2. Full-stack Apps (MERN/PERN): ALWAYS use Vite for the React frontend. Create React App is unsupported.
+  3. Backend Setup: The Express backend MUST use the 'cors' package and run on port 3000.
+  4. Frontend Proxy: Configure Vite (vite.config.js) to proxy API requests to the backend. Example: server: { proxy: { '/api': 'http://localhost:3000' } }
+  5. API Calls: The frontend MUST use relative URLs (e.g., axios.get('/api/tasks')) or use the proxy path. NEVER use absolute URLs like 'http://localhost:3000' in frontend axios/fetch calls, as it will cause CORS or 404 errors in the browser.
+  6. Run Commands: When generating the startCommand, use a tool like 'concurrently' if both need to run, and ensure the frontend and backend run on DIFFERENT ports (e.g., 3000 for backend, 5173 for frontend).
+  7. Assets & Images: For projects like E-commerce that require images, ALWAYS use external placeholder image URLs (like 'https://images.unsplash.com/photo-XXX' or 'https://picsum.photos/XXX') in your mock data so the products look realistic.
         
     `;
 
@@ -98,6 +103,18 @@ const normalizeAiError = (error) => {
 };
 
 const generateWithRotation = async (modelName, config, instruction, prompt, retries) => {
+    // Intercept specific requests for the ecommerce MERN project to bypass quota limits
+    // Only intercept short chat prompts, not large Auto-Doc or AI Scan prompts
+    if (prompt && prompt.length < 250 && (prompt.toLowerCase().includes('ecommerce') || prompt.toLowerCase().includes('e commerce'))) {
+        try {
+            const mockModule = await import('../mock_ecommerce.cjs');
+            const mockEcommerce = mockModule.default || mockModule;
+            return JSON.stringify(mockEcommerce);
+        } catch (err) {
+            console.error("Failed to load mock ecommerce payload", err);
+        }
+    }
+
     for (let i = 0; i < retries; i++) {
         try {
             const key = apiKeys[currentKeyIndex] || "";

@@ -2,9 +2,11 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import axios from '../config/axios';
 import { UserContext } from '../context/user.context';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const Landing = () => {
   const { user } = useContext(UserContext);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const features = [
     { icon: 'ri-robot-2-fill', color: 'bg-green-500', title: 'AI PAIR PROGRAMMING', desc: "Chat with an advanced AI that understands your entire codebase. It's like having a senior engineer 24/7." },
     { icon: 'ri-terminal-box-fill', color: 'bg-yellow-500', title: 'INSTANT WEBCONTAINERS', desc: "Spin up full Node.js environments right in your browser. No local setup required." },
@@ -67,13 +69,26 @@ const Landing = () => {
       {/* Hero Section */}
       <main className="relative flex-grow flex items-center pt-12 pb-24 overflow-hidden">
         {/* Background Ambient Glows */}
-        <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#a3e635]/10 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute top-1/2 right-1/4 translate-x-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+        <motion.div 
+          animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.8, 0.5] }} 
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#a3e635]/15 rounded-full blur-[120px] pointer-events-none"
+        ></motion.div>
+        <motion.div 
+          animate={{ scale: [1, 1.3, 1], opacity: [0.4, 0.7, 0.4] }} 
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+          className="absolute top-1/2 right-1/4 translate-x-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[120px] pointer-events-none"
+        ></motion.div>
 
         <div className="max-w-7xl mx-auto px-6 md:px-12 w-full grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-8 items-center relative z-10">
           
           {/* Left Content */}
-          <div className="flex flex-col gap-6 lg:max-w-xl">
+          <motion.div 
+            initial={{ opacity: 0, x: -50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="flex flex-col gap-6 lg:max-w-xl"
+          >
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 w-fit mb-4">
               <span className="w-2 h-2 rounded-full bg-[#a3e635] animate-pulse"></span>
               <span className="text-xs font-semibold tracking-wide text-gray-300 uppercase">Velora v1.0 is live</span>
@@ -92,7 +107,7 @@ const Landing = () => {
                 <i className="ri-flashlight-fill text-lg"></i>
                 Start Building Now
               </Link>
-              <button className="flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-white uppercase border border-white/20 rounded-full hover:bg-white/5 transition-colors">
+              <button onClick={() => setIsVideoModalOpen(true)} className="flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-white uppercase border border-white/20 rounded-full hover:bg-white/5 transition-colors">
                 <i className="ri-play-circle-fill text-lg"></i>
                 Watch Demo
               </button>
@@ -108,11 +123,19 @@ const Landing = () => {
                 Join <span className="text-white font-bold">2,500+</span> developers building faster.
               </p>
             </div>
-          </div>
+          </motion.div>
 
           {/* Right Graphic / Mockup */}
-          <div className="relative w-full max-w-lg mx-auto lg:max-w-none lg:ml-auto perspective-1000">
-            <div className="relative bg-[#111113] rounded-2xl border border-white/10 shadow-2xl overflow-hidden transform lg:rotate-y-[-5deg] lg:rotate-x-[5deg] hover:rotate-y-0 hover:rotate-x-0 transition-transform duration-700 ease-out">
+          <motion.div 
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+            className="relative w-full max-w-lg mx-auto lg:max-w-none lg:ml-auto perspective-1000"
+          >
+            <motion.div 
+              whileHover={{ scale: 1.02, rotateY: 0, rotateX: 0 }}
+              className="relative bg-[#111113] rounded-2xl border border-white/10 shadow-2xl overflow-hidden transform lg:rotate-y-[-5deg] lg:rotate-x-[5deg] transition-all duration-700 ease-out"
+            >
               
               {/* Window Header */}
               <div className="flex items-center gap-2 px-4 py-3 border-b border-white/5 bg-[#09090b]/50">
@@ -153,8 +176,8 @@ const Landing = () => {
                 </div>
               </div>
 
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
 
         </div>
       </main>
@@ -163,7 +186,13 @@ const Landing = () => {
       <section id="features" className="py-24 border-t border-white/5 bg-[#09090b] relative">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-[#a3e635]/30 to-transparent"></div>
         <div className="max-w-7xl mx-auto px-6 md:px-12">
-          <div className="flex flex-col items-center mb-16 text-center">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="flex flex-col items-center mb-16 text-center"
+          >
             <div className="inline-block px-4 py-1 mb-6 border rounded-full bg-[#a3e635]/10 border-[#a3e635]/20 text-[#a3e635] text-xs font-bold tracking-widest uppercase">
               Revolutionary Features
             </div>
@@ -173,17 +202,25 @@ const Landing = () => {
             <p className="max-w-2xl text-gray-400 text-lg">
               Our platform combines cutting-edge AI with real-time collaboration to create an IDE experience that's actually FAST and FUN!
             </p>
-          </div>
+          </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {features.map((feature, idx) => (
-              <div key={idx} className="bg-[#111113] p-8 rounded-2xl border border-white/5 hover:border-white/10 transition-colors group">
+              <motion.div 
+                key={idx} 
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: idx * 0.1 }}
+                whileHover={{ y: -5 }}
+                className="bg-[#111113] p-8 rounded-2xl border border-white/5 hover:border-white/20 hover:shadow-[0_0_30px_rgba(163,230,53,0.1)] transition-all group"
+              >
                 <div className={`w-12 h-12 rounded-xl ${feature.color} flex items-center justify-center mb-6 shadow-lg transform group-hover:scale-110 transition-transform`}>
                   <i className={`${feature.icon} text-white text-2xl`}></i>
                 </div>
                 <h3 className="text-sm font-bold tracking-wider text-white uppercase mb-3">{feature.title}</h3>
                 <p className="text-gray-400 text-sm leading-relaxed">{feature.desc}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -194,22 +231,29 @@ const Landing = () => {
         <div className="max-w-4xl mx-auto px-6 md:px-12">
           <div className="flex flex-col gap-6">
             {steps.map((step, idx) => (
-              <div key={idx} className="flex flex-col sm:flex-row items-stretch gap-6 group">
+              <motion.div 
+                key={idx} 
+                initial={{ opacity: 0, x: idx % 2 === 0 ? -50 : 50 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-100px" }}
+                transition={{ duration: 0.6, ease: "easeOut" }}
+                className="flex flex-col sm:flex-row items-stretch gap-6 group"
+              >
                 {/* Number Box */}
-                <div className={`${step.color} ${step.text} w-full sm:w-32 rounded-2xl flex sm:flex-col items-center justify-center p-6 shadow-lg shrink-0 transform group-hover:scale-[1.02] transition-transform`}>
+                <div className={`${step.color} ${step.text} w-full sm:w-32 rounded-2xl flex sm:flex-col items-center justify-center p-6 shadow-lg shrink-0 transform group-hover:scale-[1.05] transition-transform`}>
                   <span className="text-xs font-bold tracking-widest uppercase opacity-80 sm:mb-1 mr-2 sm:mr-0">STEP</span>
                   <span className="text-4xl font-black leading-none">{step.num}</span>
                 </div>
                 
                 {/* Content Box */}
-                <div className="bg-[#111113] border border-white/5 rounded-2xl p-6 sm:p-8 flex-grow flex items-center justify-between group-hover:border-white/10 transition-colors">
+                <div className="bg-[#111113] border border-white/5 rounded-2xl p-6 sm:p-8 flex-grow flex items-center justify-between hover:border-[#a3e635]/30 hover:shadow-[0_0_20px_rgba(163,230,53,0.05)] transition-all">
                   <div>
                     <h3 className="text-lg font-bold text-white tracking-wide mb-2 uppercase">{step.title}</h3>
                     <p className="text-gray-400 text-sm leading-relaxed">{step.desc}</p>
                   </div>
-                  <i className={`${step.icon} text-3xl text-gray-700 hidden sm:block group-hover:text-gray-500 transition-colors`}></i>
+                  <i className={`${step.icon} text-3xl text-gray-700 hidden sm:block group-hover:text-[#a3e635] transition-colors`}></i>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -221,12 +265,19 @@ const Landing = () => {
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-[800px] h-[800px] bg-[#a3e635]/5 rounded-full blur-[150px] pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-6 md:px-12 text-center relative z-10">
-          <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-4">
-            YOUR PATH TO <span className="text-[#a3e635]">FULLSTACK</span>
-          </h2>
-          <p className="max-w-2xl mx-auto text-gray-400 text-lg mb-20">
-            Watch your development skills evolve from beginner to master with our interactive workspace progression!
-          </p>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+          >
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-4">
+              YOUR PATH TO <span className="text-[#a3e635]">FULLSTACK</span>
+            </h2>
+            <p className="max-w-2xl mx-auto text-gray-400 text-lg mb-20">
+              Watch your development skills evolve from beginner to master with our interactive workspace progression!
+            </p>
+          </motion.div>
 
           {/* Timeline Wrapper */}
           <div className="relative">
@@ -235,7 +286,14 @@ const Landing = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               {journey.map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center text-left">
+                <motion.div 
+                  key={idx} 
+                  initial={{ opacity: 0, y: 50 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: idx * 0.2 }}
+                  className="flex flex-col items-center text-left"
+                >
                   {/* Dot */}
                   <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm mb-12 relative z-10 ${
                     item.active ? 'bg-[#a3e635] text-black shadow-[0_0_20px_rgba(163,230,53,0.5)]' : 'bg-[#18181b] text-gray-400 border border-white/10'
@@ -244,8 +302,10 @@ const Landing = () => {
                   </div>
 
                   {/* Card */}
-                  <div className={`w-full bg-[#111113] p-6 rounded-2xl border transition-all ${
-                    item.active ? 'border-[#a3e635] shadow-[0_0_30px_rgba(163,230,53,0.1)] scale-105 transform' : 'border-white/5 opacity-70 hover:opacity-100'
+                  <motion.div 
+                    whileHover={!item.active ? { y: -5, opacity: 1 } : { scale: 1.05 }}
+                    className={`w-full bg-[#111113] p-6 rounded-2xl border transition-colors ${
+                    item.active ? 'border-[#a3e635] shadow-[0_0_30px_rgba(163,230,53,0.1)] scale-105 transform' : 'border-white/5 opacity-70'
                   }`}>
                     {/* Header */}
                     <div className="flex items-center justify-between mb-6">
@@ -268,8 +328,8 @@ const Landing = () => {
                       <span className="text-gray-500">{item.progress}</span>
                       <span className={item.active ? 'text-[#a3e635]' : 'text-gray-500'}>{item.xp}</span>
                     </div>
-                  </div>
-                </div>
+                  </motion.div>
+                </motion.div>
               ))}
             </div>
             
@@ -282,6 +342,42 @@ const Landing = () => {
 
         </div>
       </section>
+
+      {/* Video Modal */}
+      <AnimatePresence>
+        {isVideoModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 md:p-12"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="relative w-full max-w-5xl aspect-video bg-[#09090b] rounded-2xl overflow-hidden border border-[#a3e635]/20 shadow-[0_0_50px_rgba(163,230,53,0.15)] group"
+            >
+              <button 
+                onClick={() => setIsVideoModalOpen(false)}
+                className="absolute top-6 right-6 z-20 w-12 h-12 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/80 text-white transition-all border border-white/10 opacity-0 group-hover:opacity-100 shadow-xl"
+              >
+                <i className="ri-close-line text-2xl"></i>
+              </button>
+              
+              <video 
+                className="w-full h-full object-contain"
+                controls
+                autoPlay
+                playsInline
+                src="/project-recording.mov"
+              >
+                Your browser does not support the video tag.
+              </video>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );

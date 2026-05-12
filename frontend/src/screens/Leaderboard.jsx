@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from '../config/axios';
 import { UserContext } from '../context/user.context';
 import { initializeSocket, receiveMessage } from '../config/socket';
+import { motion } from 'framer-motion';
 
 const Leaderboard = () => {
     const [leaderboard, setLeaderboard] = useState([]);
@@ -49,14 +50,24 @@ const Leaderboard = () => {
 
             {/* Content */}
             <main className="flex-1 max-w-4xl w-full mx-auto p-8 mt-8">
-                <div className="text-center mb-12">
+                <motion.div 
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="text-center mb-12"
+                >
                     <h1 className="text-4xl font-black mb-4">
                         TOP <span className="text-yellow-500">10</span> HACKERS
                     </h1>
                     <p className="text-gray-400">Solve problems in the Practice Arena with your Web3 wallet to earn XP and climb the ranks.</p>
-                </div>
+                </motion.div>
 
-                <div className="bg-[#111113] border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
+                <motion.div 
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 0.2 }}
+                  className="bg-[#111113] border border-white/5 rounded-2xl overflow-hidden shadow-2xl"
+                >
                     <div className="grid grid-cols-12 gap-4 p-6 bg-[#18181b] border-b border-white/5 text-xs font-bold text-gray-400 uppercase tracking-wider">
                         <div className="col-span-2 text-center">Rank</div>
                         <div className="col-span-6">Developer Address</div>
@@ -76,7 +87,13 @@ const Leaderboard = () => {
                             const isCurrentUser = user && user.email === player.email;
 
                             return (
-                                <div key={index} className={`grid grid-cols-12 gap-4 p-6 items-center border-b border-white/5 hover:bg-white/5 transition-colors ${isCurrentUser ? 'bg-[#a3e635]/10' : ''}`}>
+                                <motion.div 
+                                    key={index}
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ duration: 0.4, delay: 0.1 * index }}
+                                    className={`grid grid-cols-12 gap-4 p-6 items-center border-b border-white/5 hover:bg-white/5 transition-colors ${isCurrentUser ? 'bg-[#a3e635]/10' : ''}`}
+                                >
                                     <div className="col-span-2 text-center font-bold text-xl">
                                         {index === 0 ? <i className="ri-medal-fill text-yellow-500 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]"></i> : 
                                          index === 1 ? <i className="ri-medal-fill text-gray-400 drop-shadow-[0_0_10px_rgba(156,163,175,0.5)]"></i> : 
@@ -100,11 +117,11 @@ const Leaderboard = () => {
                                     <div className="col-span-2 text-right pr-4 text-[#a3e635] font-black font-mono text-xl">
                                         {player.xp || 0}
                                     </div>
-                                </div>
+                                </motion.div>
                             )
                         })
                     )}
-                </div>
+                </motion.div>
             </main>
         </div>
     );
