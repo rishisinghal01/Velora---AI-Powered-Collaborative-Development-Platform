@@ -1,8 +1,9 @@
 import { GoogleGenerativeAI } from "@google/generative-ai"
-
+import axios from "axios";
 
 const rawKeys = process.env.GOOGLE_AI_KEY || "";
 const apiKeys = rawKeys.split(",").map(k => k.trim()).filter(k => k.length > 0);
+const openRouterKey = process.env.OPENROUTER_API_KEY || "";
 
 if (apiKeys.length === 0) {
     console.warn("WARNING: No GOOGLE_AI_KEY found in environment!");
@@ -72,6 +73,8 @@ const systemInstruction = `You are an expert in MERN and Development. You have a
   5. API Calls: The frontend MUST use relative URLs (e.g., axios.get('/api/tasks')) or use the proxy path. NEVER use absolute URLs like 'http://localhost:3000' in frontend axios/fetch calls, as it will cause CORS or 404 errors in the browser.
   6. Run Commands: When generating the startCommand, use a tool like 'concurrently' if both need to run, and ensure the frontend and backend run on DIFFERENT ports (e.g., 3000 for backend, 5173 for frontend).
   7. Assets & Images: For projects like E-commerce that require images, ALWAYS use external placeholder image URLs (like 'https://images.unsplash.com/photo-XXX' or 'https://picsum.photos/XXX') in your mock data so the products look realistic.
+  8. Vite index.html: For Vite React apps, ALWAYS create the 'index.html' file in the root of the frontend folder (not in public or src) with a <div id="root"></div> and a <script type="module" src="/src/main.jsx"></script>.
+  9. Native Node Modules: WebContainers DO NOT support native C++ modules. Therefore, you MUST NEVER use 'bcrypt'. ALWAYS use 'bcryptjs' instead.
         
     `;
 
@@ -112,6 +115,39 @@ const generateWithRotation = async (modelName, config, instruction, prompt, retr
             return JSON.stringify(mockEcommerce);
         } catch (err) {
             console.error("Failed to load mock ecommerce payload", err);
+        }
+    }
+
+    if (openRouterKey) {
+        try {
+            console.log("Using OpenRouter for generation...");
+            const messages = [];
+            if (instruction) {
+                messages.push({ role: "system", content: instruction });
+            }
+            messages.push({ role: "user", content: prompt });
+            
+            const payload = {
+                model: "google/gemini-2.5-flash",
+                messages: messages,
+            };
+            if (config && config.responseMimeType === "application/json") {
+                payload.response_format = { type: "json_object" };
+            }
+            
+            const response = await axios.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                payload,
+                {
+                    headers: {
+                        "Authorization": `Bearer ${openRouterKey}`,
+                        "Content-Type": "application/json"
+                    }
+                }
+            );
+            return response.data.choices[0].message.content;
+        } catch (error) {
+            console.error("OpenRouter generation failed, falling back to Gemini API keys:", error?.response?.data || error.message);
         }
     }
 
