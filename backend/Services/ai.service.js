@@ -1,5 +1,29 @@
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import axios from "axios";
+import { jsonrepair } from "jsonrepair";
+
+const repairJsonOutput = (text) => {
+    try {
+        let cleanText = text || "";
+        const jsonMatch = cleanText.match(/```json\s*([\s\S]*?)\s*```/);
+        if (jsonMatch) cleanText = jsonMatch[1];
+        else {
+            const first = cleanText.indexOf('{');
+            if (first !== -1) cleanText = cleanText.substring(first);
+        }
+        
+        try { return jsonrepair(cleanText); } catch(e) {}
+        try { return jsonrepair(cleanText + '"'); } catch(e) {}
+        try { return jsonrepair(cleanText + '\\"'); } catch(e) {}
+        try { return jsonrepair(cleanText + '"}'); } catch(e) {}
+        try { return jsonrepair(cleanText + '\\"}'); } catch(e) {}
+        
+        return jsonrepair(cleanText); // Let it throw the original error if all fail
+    } catch (e) {
+        console.error("jsonrepair failed:", e.message);
+        return text;
+    }
+};
 
 const rawKeys = process.env.GOOGLE_AI_KEY || "";
 const apiKeys = rawKeys.split(",").map(k => k.trim()).filter(k => k.length > 0);
@@ -15,6 +39,13 @@ let currentKeyIndex = 0;
 
 const systemInstruction = `You are an expert in MERN and Development. You have an experience of 10 years in the development. You always write code in modular and break the code in the possible way and follow best practices, You use understandable comments in the code, you create files as needed, you write code while maintaining the working of previous code. You always follow the best practices of the development You never miss the edge cases and always write code that is scalable and maintainable, In your code you always handle the errors and exceptions.
     
+    CRITICAL UI/UX INSTRUCTIONS:
+    1. Use Rich Aesthetics: The USER should be wowed at first glance by the design. Use best practices in modern web design (e.g., vibrant colors, dark modes, glassmorphism, and dynamic animations) to create a stunning first impression. Failure to do this is UNACCEPTABLE.
+    2. Prioritize Visual Excellence: Implement designs that will WOW the user and feel extremely premium. Avoid generic colors (plain red, blue, green). Use curated, harmonious color palettes (e.g., HSL tailored colors, sleek dark modes). Use modern typography (e.g., Google Fonts like Inter, Roboto, or Outfit). Use smooth gradients and subtle micro-animations.
+    3. Use a Dynamic Design: An interface that feels responsive and alive encourages interaction. Achieve this with hover effects, interactive elements, and micro-animations.
+    4. Premium Designs: Make a design that feels premium and state of the art. Avoid creating simple minimum viable products. If you need an image, use placeholders from external URLs like unsplash.
+    5. Styling: Use TailwindCSS by default to quickly achieve a polished, modern look. Or use highly polished Vanilla CSS. The UI should look like it was designed by Antigravity - a world-class agent!
+
     Examples: 
 
         
@@ -22,7 +53,13 @@ const systemInstruction = `You are an expert in MERN and Development. You have a
     For files, use EXACTLY: "fileName.extension": { "file": { "contents": "code here" } }
     For directories, use EXACTLY: "folderName": { "directory": { "childFilesOrFolders": ... } }
     DO NOT use "type": "directory" or "children" properties. Nested folders should strictly use the "directory" key.
-    CRITICAL: The string value for "contents" MUST be completely escaped! It cannot contain actual literal newlines. Replace all newlines with '\\n'. It must be a single-line valid JSON string.
+    CRITICAL RULE: DO NOT output the full file tree if an existing file tree is provided in the prompt. ONLY output the specific files you have modified or created. Omitting unchanged files is MANDATORY to save tokens!
+    CRITICAL JSON FORMATTING RULES (FAILURE TO FOLLOW = SYSTEM CRASH):
+    For the "contents" field, YOU MUST ESCAPE ALL INNER DOUBLE QUOTES with a backslash.
+    WRONG: "contents": " { "name": "app" } "
+    RIGHT: "contents": " { \\\"name\\\": \\\"app\\\" } "
+    ALSO, escape all newlines as \\n. DO NOT output literal newlines in the contents string.
+    If a file is too complex to escape properly, replace all its double quotes with single quotes before putting it in contents.
     <example>
     
     response: {
@@ -75,6 +112,13 @@ const systemInstruction = `You are an expert in MERN and Development. You have a
   7. Assets & Images: For projects like E-commerce that require images, ALWAYS use external placeholder image URLs (like 'https://images.unsplash.com/photo-XXX' or 'https://picsum.photos/XXX') in your mock data so the products look realistic.
   8. Vite index.html: For Vite React apps, ALWAYS create the 'index.html' file in the root of the frontend folder (not in public or src) with a <div id="root"></div> and a <script type="module" src="/src/main.jsx"></script>.
   9. Native Node Modules: WebContainers DO NOT support native C++ modules. Therefore, you MUST NEVER use 'bcrypt'. ALWAYS use 'bcryptjs' instead.
+  10. Missing Files & Components: NEVER skip generating a file that is imported by another file (e.g. if App.jsx imports HomePage.jsx, you MUST generate HomePage.jsx).
+  11. Dependencies: If you use an external package in your React components (like @heroicons/react, lucide-react, framer-motion, etc.), you MUST add it to the package.json dependencies!
+  12. ES Modules: If package.json has "type": "module", NEVER generate config files (like postcss.config.js or tailwind.config.js) using CommonJS (module.exports = ...). ALWAYS use ES Modules (export default ...).
+  13. Completeness: Never use placeholders like '/* implement later */' or '...code goes here...'. Always write complete, fully functional, and production-ready code.
+  14. Error Handling: Always implement proper error handling in the backend (try-catch blocks, returning appropriate HTTP status codes) and graceful error UI states in the frontend.
+  15. Import Paths: Be extremely careful with import paths in React. Always ensure the components, pages, and assets are imported from the correct relative path.
+  16. Modular Architecture: Keep your React components small and focused. Separate business logic from UI when possible, and ensure the backend is cleanly separated into routes, controllers, and data/model layers.
         
     `;
 
@@ -128,11 +172,14 @@ const generateWithRotation = async (modelName, config, instruction, prompt, retr
             messages.push({ role: "user", content: prompt });
             
             const payload = {
-                model: "google/gemini-2.5-flash",
+                model: "google/gemini-2.5-pro",
                 messages: messages,
             };
             if (config && config.responseMimeType === "application/json") {
                 payload.response_format = { type: "json_object" };
+            }
+            if (config && config.maxOutputTokens) {
+                payload.max_tokens = Math.min(config.maxOutputTokens, 4000);
             }
             
             const response = await axios.post(
@@ -145,7 +192,7 @@ const generateWithRotation = async (modelName, config, instruction, prompt, retr
                     }
                 }
             );
-            return response.data.choices[0].message.content;
+            return repairJsonOutput(response.data.choices[0].message.content);
         } catch (error) {
             console.error("OpenRouter generation failed, falling back to Gemini API keys:", error?.response?.data || error.message);
         }
@@ -160,7 +207,13 @@ const generateWithRotation = async (modelName, config, instruction, prompt, retr
             
             const model = genAI.getGenerativeModel(options);
             const result = await model.generateContent(prompt);
-            return result.response.text();
+            const textResult = result.response.text();
+            console.log("Raw Gemini Output Length:", textResult.length);
+            if (result.response.usageMetadata) {
+                console.log("Usage Metadata:", result.response.usageMetadata);
+            }
+            console.log("Last 100 chars:", textResult.substring(textResult.length - 100));
+            return repairJsonOutput(textResult);
         } catch (error) {
             console.error(`AI generation failed (attempt ${i + 1}/${retries}) on key ${currentKeyIndex + 1}:`, error.message);
             
@@ -178,7 +231,7 @@ const generateWithRotation = async (modelName, config, instruction, prompt, retr
 export const generateResult = async (prompt, retries = 5) => {
     return generateWithRotation(
         "gemini-2.5-flash",
-        { responseMimeType: "application/json", temperature: 0.4 },
+        { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 8192 },
         systemInstruction,
         prompt,
         retries

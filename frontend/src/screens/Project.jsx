@@ -317,6 +317,7 @@ const Project = () => {
 
   const [expandedFolders, setExpandedFolders] = useState({});
   const [isListening, setIsListening] = useState(false);
+  const [isAiThinking, setIsAiThinking] = useState(false);
   const recognitionRef = useRef(null);
 
   const toggleVoiceRecording = () => {
@@ -675,6 +676,7 @@ const Project = () => {
       sender: user,
     });
     setMessages((prevMessages) => [...prevMessages, { sender: user, message }]);
+    setIsAiThinking(true);
     setMessage("");
   };
 
@@ -697,6 +699,7 @@ const Project = () => {
       };
       sendMessage("project-message", msgData);
       setMessages((prev) => [...prev, msgData]);
+      setIsAiThinking(true);
       
       // Reset input
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -707,8 +710,15 @@ const Project = () => {
   function WriteAiMessage(message) {
     try {
       let cleanMsg = (message || "").toString();
-      if (cleanMsg.startsWith("```json")) {
-          cleanMsg = cleanMsg.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+      const jsonMatch = cleanMsg.match(/```json\s*([\s\S]*?)\s*```/);
+      if (jsonMatch) {
+         cleanMsg = jsonMatch[1];
+      } else {
+         const firstBrace = cleanMsg.indexOf('{');
+         const lastBrace = cleanMsg.lastIndexOf('}');
+         if (firstBrace !== -1 && lastBrace !== -1) {
+            cleanMsg = cleanMsg.substring(firstBrace, lastBrace + 1);
+         }
       }
       const messageObject = JSON.parse(cleanMsg);
       return (
@@ -724,10 +734,18 @@ const Project = () => {
         </div>
       );
     } catch(err) {
+      let fallbackText = message;
+      try {
+        const match = (message || "").toString().match(/"text"\s*:\s*"([\s\S]*?)"\s*,\s*"fileTree"/);
+        if (match && match[1]) {
+          fallbackText = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+        }
+      } catch (e) {}
+
       return (
         <div className="p-3 mt-1 overflow-auto text-sm text-gray-200 border rounded-lg bg-[#09090b] border-white/5">
           <Markdown
-            children={message}
+            children={fallbackText}
             options={{
               overrides: {
                 code: SyntaxHighlightedCode,
@@ -769,10 +787,18 @@ const Project = () => {
     receiveMessage("project-message", (data) => {
       console.log(data);
       if (data.sender._id == "ai") {
+        setIsAiThinking(false);
         try {
           let cleanMsg = (data.message || "").toString();
-          if (cleanMsg.startsWith("```json")) {
-             cleanMsg = cleanMsg.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+          const jsonMatch = cleanMsg.match(/```json\s*([\s\S]*?)\s*```/);
+          if (jsonMatch) {
+             cleanMsg = jsonMatch[1];
+          } else {
+             const firstBrace = cleanMsg.indexOf('{');
+             const lastBrace = cleanMsg.lastIndexOf('}');
+             if (firstBrace !== -1 && lastBrace !== -1) {
+                cleanMsg = cleanMsg.substring(firstBrace, lastBrace + 1);
+             }
           }
           const message = JSON.parse(cleanMsg);
           console.log(message);
@@ -915,6 +941,16 @@ const Project = () => {
                 </div>
               );
             })}
+            {isAiThinking && (
+              <div className="w-fit max-w-sm rounded-xl p-3 flex flex-col shadow-sm bg-[#18181b] border border-white/5 text-gray-200 rounded-bl-sm mb-2 ml-2">
+                 <small className="text-[10px] font-bold tracking-wide uppercase mb-1 text-gray-500">AI</small>
+                 <div className="flex space-x-1.5 items-center mt-2 mb-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                 </div>
+              </div>
+            )}
           </div>
 
           <div className="absolute bottom-0 flex w-full p-4 bg-gradient-to-t from-[#111113] via-[#111113] to-transparent inputField">

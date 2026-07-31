@@ -1,4 +1,4 @@
-import 'dotenv/config.js';
+import './config.js';
 import http from 'http';
 import app from './app.js';
 import { Server } from 'socket.io';
@@ -88,7 +88,14 @@ io.on('connection', (socket) => {
         
         let result;
         try {
-          result = await generateResult(prompt);
+          const project = await projectModel.findById(socket.roomid);
+          const currentFileTree = project.fileTree || {};
+          
+          let aiPrompt = prompt;
+          if (Object.keys(currentFileTree).length > 0) {
+              aiPrompt = `[SYSTEM CONTEXT: The user is currently working on a project with the following file tree. Read this code to understand the context, fix errors, or add new features. IMPORTANT: You do not need to output the entire file tree again. Only output the files that you are modifying or creating. The system will automatically merge your output with the existing files.]\n\nCurrent File Tree:\n\`\`\`json\n${JSON.stringify(currentFileTree)}\n\`\`\`\n\n[USER REQUEST]: ${prompt}\n\nCRITICAL RULE: Output a completely new JSON object from scratch starting with { and ending with }. DO NOT attempt to append to the existing file tree.`;
+          }
+          result = await generateResult(aiPrompt);
         } catch (apiError) {
           console.error("AI Generation Error:", apiError.message);
           import('fs').then(fs => fs.writeFileSync('ai_error.log', apiError.stack || apiError.message));
