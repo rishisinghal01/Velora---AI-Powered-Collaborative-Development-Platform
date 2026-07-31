@@ -11,6 +11,8 @@
 
 *Build faster. Code smarter. Deploy instantly.*
 
+**[🌐 View Live Demo on Render](https://velora-app.onrender.com) (Update URL with your exact Render link)**
+
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white&style=for-the-badge)](https://react.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=node.js&logoColor=white&style=for-the-badge)](https://nodejs.org)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white&style=for-the-badge)](https://mongodb.com)
