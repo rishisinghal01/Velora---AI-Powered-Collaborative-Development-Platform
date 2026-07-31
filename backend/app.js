@@ -26,8 +26,24 @@ app.use('/uploads', (req, res, next) => {
     next();
 }, express.static('uploads'));
 
-app.get("/",function(req,res){
-    res.send("hey");
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.get("/api-status",function(req,res){
+    res.send("API is running");
 })
 
+if (process.env.NODE_ENV === 'production') {
+    app.use(express.static(path.join(__dirname, '../frontend/dist')));
+    app.get('*', (req, res) => {
+        res.sendFile(path.resolve(__dirname, '../frontend/dist', 'index.html'));
+    });
+} else {
+    app.get("/",function(req,res){
+        res.send("hey");
+    })
+}
 export default app
