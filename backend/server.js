@@ -93,7 +93,25 @@ io.on('connection', (socket) => {
           
           let aiPrompt = prompt;
           if (Object.keys(currentFileTree).length > 0) {
-              aiPrompt = `[SYSTEM CONTEXT: The user is currently working on a project with the following file tree. Read this code to understand the context, fix errors, or add new features. IMPORTANT: You do not need to output the entire file tree again. Only output the files that you are modifying or creating. The system will automatically merge your output with the existing files.]\n\nCurrent File Tree:\n\`\`\`json\n${JSON.stringify(currentFileTree)}\n\`\`\`\n\n[USER REQUEST]: ${prompt}\n\nCRITICAL RULE: Output a completely new JSON object from scratch starting with { and ending with }. DO NOT attempt to append to the existing file tree.`;
+              const condenseTree = (tree) => {
+                  const newTree = JSON.parse(JSON.stringify(tree));
+                  const walk = (node) => {
+                      Object.keys(node || {}).forEach(key => {
+                          if (node[key].file && typeof node[key].file.contents === 'string') {
+                              if (node[key].file.contents.length > 500) {
+                                  node[key].file.contents = node[key].file.contents.substring(0, 500) + "\n...[TRUNCATED TO SAVE TOKENS]";
+                              }
+                          } else if (node[key].directory) {
+                              walk(node[key].directory);
+                          }
+                      });
+                  };
+                  walk(newTree);
+                  return newTree;
+              };
+              const condensedTree = condenseTree(currentFileTree);
+              
+              aiPrompt = `[SYSTEM CONTEXT: The user is currently working on a project with the following file tree. Read this code to understand the context, fix errors, or add new features. IMPORTANT: You do not need to output the entire file tree again. Only output the files that you are modifying or creating. The system will automatically merge your output with the existing files.]\n\nCurrent File Tree:\n\`\`\`json\n${JSON.stringify(condensedTree)}\n\`\`\`\n\n[USER REQUEST]: ${prompt}\n\nCRITICAL RULE: Output a completely new JSON object from scratch starting with { and ending with }. The root of your JSON MUST contain a "text" key with your message to the user, and a "fileTree" key with your generated code. DO NOT attempt to append to the existing file tree.`;
           }
           result = await generateResult(aiPrompt);
         } catch (apiError) {
