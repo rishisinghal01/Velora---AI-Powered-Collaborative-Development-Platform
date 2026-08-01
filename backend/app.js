@@ -9,6 +9,13 @@ const app=express();
 import projectRoutes from './routes/project.routes.js'
 connect();
 app.use(cors());
+
+// Required for WebContainers to work in production
+app.use((req, res, next) => {
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    next();
+});
 app.use(morgan('dev'));
 app.use(express.json({ limit: '50mb' }))
 app.use(cookieParser());
