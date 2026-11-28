@@ -1,6 +1,6 @@
 import React from 'react'
 import Approutes from './routes/Approutes'
-import { UserProvider } from './context/user.context'
+import { UserProvider } from './context/UserProvider'
 const App = () => {
   return (
     <UserProvider>

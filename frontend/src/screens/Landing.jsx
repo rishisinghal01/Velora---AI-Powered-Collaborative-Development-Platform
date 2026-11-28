@@ -1,11 +1,8 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from '../config/axios';
-import { UserContext } from '../context/user.context';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 const Landing = () => {
-  const { user } = useContext(UserContext);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const features = [
     { icon: 'ri-robot-2-fill', color: 'bg-green-500', title: 'AI PAIR PROGRAMMING', desc: "Chat with an advanced AI that understands your entire codebase. It's like having a senior engineer 24/7." },
@@ -69,21 +66,21 @@ const Landing = () => {
       {/* Hero Section */}
       <main className="relative flex-grow flex items-center pt-12 pb-24 overflow-hidden">
         {/* Background Ambient Glows */}
-        <motion.div 
+        <Motion.div 
           animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.8, 0.5] }} 
           transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
           className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#a3e635]/15 rounded-full blur-[120px] pointer-events-none"
-        ></motion.div>
-        <motion.div 
+        ></Motion.div>
+        <Motion.div 
           animate={{ scale: [1, 1.3, 1], opacity: [0.4, 0.7, 0.4] }} 
           transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 2 }}
           className="absolute top-1/2 right-1/4 translate-x-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[120px] pointer-events-none"
-        ></motion.div>
+        ></Motion.div>
 
         <div className="max-w-7xl mx-auto px-6 md:px-12 w-full grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-8 items-center relative z-10">
           
           {/* Left Content */}
-          <motion.div 
+          <Motion.div 
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
@@ -123,16 +120,16 @@ const Landing = () => {
                 Join <span className="text-white font-bold">2,500+</span> developers building faster.
               </p>
             </div>
-          </motion.div>
+          </Motion.div>
 
           {/* Right Graphic / Mockup */}
-          <motion.div 
+          <Motion.div 
             initial={{ opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
             className="relative w-full max-w-lg mx-auto lg:max-w-none lg:ml-auto perspective-1000"
           >
-            <motion.div 
+            <Motion.div 
               whileHover={{ scale: 1.02, rotateY: 0, rotateX: 0 }}
               className="relative bg-[#111113] rounded-2xl border border-white/10 shadow-2xl overflow-hidden transform lg:rotate-y-[-5deg] lg:rotate-x-[5deg] transition-all duration-700 ease-out"
             >
@@ -176,8 +173,8 @@ const Landing = () => {
                 </div>
               </div>
 
-            </motion.div>
-          </motion.div>
+            </Motion.div>
+          </Motion.div>
 
         </div>
       </main>
@@ -186,7 +183,7 @@ const Landing = () => {
       <section id="features" className="py-24 border-t border-white/5 bg-[#09090b] relative">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-[#a3e635]/30 to-transparent"></div>
         <div className="max-w-7xl mx-auto px-6 md:px-12">
-          <motion.div 
+          <Motion.div 
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -202,11 +199,11 @@ const Landing = () => {
             <p className="max-w-2xl text-gray-400 text-lg">
               Our platform combines cutting-edge AI with real-time collaboration to create an IDE experience that's actually FAST and FUN!
             </p>
-          </motion.div>
+          </Motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {features.map((feature, idx) => (
-              <motion.div 
+              <Motion.div 
                 key={idx} 
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -220,7 +217,7 @@ const Landing = () => {
                 </div>
                 <h3 className="text-sm font-bold tracking-wider text-white uppercase mb-3">{feature.title}</h3>
                 <p className="text-gray-400 text-sm leading-relaxed">{feature.desc}</p>
-              </motion.div>
+              </Motion.div>
             ))}
           </div>
         </div>
@@ -231,7 +228,7 @@ const Landing = () => {
         <div className="max-w-4xl mx-auto px-6 md:px-12">
           <div className="flex flex-col gap-6">
             {steps.map((step, idx) => (
-              <motion.div 
+              <Motion.div 
                 key={idx} 
                 initial={{ opacity: 0, x: idx % 2 === 0 ? -50 : 50 }}
                 whileInView={{ opacity: 1, x: 0 }}
@@ -253,7 +250,7 @@ const Landing = () => {
                   </div>
                   <i className={`${step.icon} text-3xl text-gray-700 hidden sm:block group-hover:text-[#a3e635] transition-colors`}></i>
                 </div>
-              </motion.div>
+              </Motion.div>
             ))}
           </div>
         </div>
@@ -265,7 +262,7 @@ const Landing = () => {
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-[800px] h-[800px] bg-[#a3e635]/5 rounded-full blur-[150px] pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-6 md:px-12 text-center relative z-10">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
@@ -277,7 +274,7 @@ const Landing = () => {
             <p className="max-w-2xl mx-auto text-gray-400 text-lg mb-20">
               Watch your development skills evolve from beginner to master with our interactive workspace progression!
             </p>
-          </motion.div>
+          </Motion.div>
 
           {/* Timeline Wrapper */}
           <div className="relative">
@@ -286,7 +283,7 @@ const Landing = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               {journey.map((item, idx) => (
-                <motion.div 
+                <Motion.div 
                   key={idx} 
                   initial={{ opacity: 0, y: 50 }}
                   whileInView={{ opacity: 1, y: 0 }}
@@ -302,7 +299,7 @@ const Landing = () => {
                   </div>
 
                   {/* Card */}
-                  <motion.div 
+                  <Motion.div 
                     whileHover={!item.active ? { y: -5, opacity: 1 } : { scale: 1.05 }}
                     className={`w-full bg-[#111113] p-6 rounded-2xl border transition-colors ${
                     item.active ? 'border-[#a3e635] shadow-[0_0_30px_rgba(163,230,53,0.1)] scale-105 transform' : 'border-white/5 opacity-70'
@@ -328,8 +325,8 @@ const Landing = () => {
                       <span className="text-gray-500">{item.progress}</span>
                       <span className={item.active ? 'text-[#a3e635]' : 'text-gray-500'}>{item.xp}</span>
                     </div>
-                  </motion.div>
-                </motion.div>
+                  </Motion.div>
+                </Motion.div>
               ))}
             </div>
             
@@ -346,13 +343,13 @@ const Landing = () => {
       {/* Video Modal */}
       <AnimatePresence>
         {isVideoModalOpen && (
-          <motion.div 
+          <Motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 md:p-12"
           >
-            <motion.div 
+            <Motion.div 
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
@@ -374,8 +371,8 @@ const Landing = () => {
               >
                 Your browser does not support the video tag.
               </video>
-            </motion.div>
-          </motion.div>
+            </Motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 

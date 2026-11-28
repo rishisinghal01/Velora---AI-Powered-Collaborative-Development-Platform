@@ -8,7 +8,6 @@ import {
   sendMessage,
 } from "../config/socket";
 import Markdown from "markdown-to-jsx";
-import hljs from "highlight.js";
 import { getWebContainer } from "../config/Webcontainer";
 import Editor from "@monaco-editor/react";
 import TerminalComponent from "../components/TerminalComponent";
@@ -111,7 +110,9 @@ const writeTreeToWebContainer = async (container, tree, path = "") => {
         } else if (item.directory) {
             try {
                await container.fs.mkdir(fullPath, { recursive: true });
-            } catch (ignored) {}
+            } catch {
+               // Ignore existing directory errors
+            }
             await writeTreeToWebContainer(container, item.directory, fullPath);
         }
     }
@@ -306,7 +307,7 @@ const Project = () => {
   const [project, setProject] = useState(location.state?.project || {});
   const [message, setMessage] = useState("");
   const { user } = useContext(UserContext);
-  const messageBox = React.createRef();
+  const messageBox = useRef(null);
   const fileInputRef = useRef(null);
   const fileUpdateTimeoutRef = useRef(null);
 
@@ -733,14 +734,16 @@ const Project = () => {
           />
         </div>
       );
-    } catch(err) {
+    } catch {
       let fallbackText = message;
       try {
         const match = (message || "").toString().match(/"text"\s*:\s*"([\s\S]*?)"\s*,\s*"fileTree"/);
         if (match && match[1]) {
           fallbackText = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
         }
-      } catch (e) {}
+      } catch {
+        // Keep original message if regex fallback fails
+      }
 
       return (
         <div className="p-3 mt-1 overflow-auto text-sm text-gray-200 border rounded-lg bg-[#09090b] border-white/5">
@@ -757,17 +760,17 @@ const Project = () => {
     }
   }
 
-  useEffect(() => {
-    if (!project?._id) return;
-    
-    initializeSocket(project._id);
+  const activeProjectId = location.state?.project?._id || project._id;
 
-    if (!webContainer) {
-      getWebContainer().then((container) => {
-        setWebContainer(container);
-        console.log("container started");
-      });
-    }
+  useEffect(() => {
+    if (!activeProjectId) return;
+
+    initializeSocket(activeProjectId);
+
+    getWebContainer().then((container) => {
+      setWebContainer(container);
+      console.log("container started");
+    });
 
     receiveMessage("file-tree-update", (data) => {
         if (data.fileTree) {
@@ -807,15 +810,17 @@ const Project = () => {
           if (message.fileTree) {
              setFileTree(prevTree => {
                 const mergedTree = mergeFileTrees(prevTree || {}, normalizedTree);
-                
+
                 // Write only the AI's newly generated files to avoid wiping node_modules via .mount()
-                if (webContainer) {
-                   writeTreeToWebContainer(webContainer, normalizedTree);
-                }
-                
+                getWebContainer().then(container => {
+                  if (container) {
+                    writeTreeToWebContainer(container, normalizedTree);
+                  }
+                });
+
                 // Auto-save the merged AI fileTree
                 axios.put("/projects/update-file-tree", {
-                  projectId: location.state?.project?._id || project._id,
+                  projectId: activeProjectId,
                   fileTree: mergedTree,
                 }).catch(err => console.error("Failed to save AI file tree", err));
 
@@ -832,7 +837,7 @@ const Project = () => {
     });
 
     axios
-      .get(`/projects/get-project/${location.state?.project?._id || project._id}`)
+      .get(`/projects/get-project/${activeProjectId}`)
       .then((res) => {
         console.log(res.data.project);
         setProject(res.data.project);
@@ -842,22 +847,21 @@ const Project = () => {
         }
       });
 
-   axios
-  .get("/users/all", {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("token")}`,
-    },
-  })
-  .then((res) => {
-    console.log("Fetched users:", res.data);
-    setUsers(res.data.users || res.data.allusers || []);
-  })
-  .catch((err) => {
-    console.log("Error fetching users:", err);
-    setUsers([]);
-  });
-
-  }, []);
+    axios
+      .get("/users/all", {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      })
+      .then((res) => {
+        console.log("Fetched users:", res.data);
+        setUsers(res.data.users || res.data.allusers || []);
+      })
+      .catch((err) => {
+        console.log("Error fetching users:", err);
+        setUsers([]);
+      });
+  }, [activeProjectId]);
 
   function saveFileTree(ft) {
     if (!location.state?.project?._id && !project._id) return;
@@ -877,14 +881,10 @@ const Project = () => {
       });
   }
 
-  function scrollToBottom() {
-    if (messageBox.current) {
-        messageBox.current.scrollTop = messageBox.current.scrollHeight;
-    }
-  }
-
   useEffect(() => {
-    scrollToBottom();
+    if (messageBox.current) {
+      messageBox.current.scrollTop = messageBox.current.scrollHeight;
+    }
   }, [messages]);
 
 

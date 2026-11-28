@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from '../config/axios';
 import { UserContext } from '../context/user.context';
 import { initializeSocket, receiveMessage } from '../config/socket';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 
 const Leaderboard = () => {
     const [leaderboard, setLeaderboard] = useState([]);
@@ -20,7 +20,7 @@ const Leaderboard = () => {
 
         // Connect to global socket (no projectId required)
         const socket = initializeSocket();
-        
+
         receiveMessage('leaderboard-update', () => {
             console.log("Leaderboard updated via socket!");
             fetchLeaderboard();
@@ -28,7 +28,10 @@ const Leaderboard = () => {
 
         // Set up a 10-second polling fallback just in case socket misses
         const interval = setInterval(fetchLeaderboard, 10000);
-        return () => clearInterval(interval);
+        return () => {
+            clearInterval(interval);
+            socket?.disconnect();
+        };
     }, []);
 
     return (
@@ -50,7 +53,7 @@ const Leaderboard = () => {
 
             {/* Content */}
             <main className="flex-1 max-w-4xl w-full mx-auto p-8 mt-8">
-                <motion.div 
+                <Motion.div 
                   initial={{ opacity: 0, y: -20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5 }}
@@ -60,9 +63,9 @@ const Leaderboard = () => {
                         TOP <span className="text-yellow-500">10</span> HACKERS
                     </h1>
                     <p className="text-gray-400">Solve problems in the Practice Arena with your Web3 wallet to earn XP and climb the ranks.</p>
-                </motion.div>
+                </Motion.div>
 
-                <motion.div 
+                <Motion.div 
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, delay: 0.2 }}
@@ -87,7 +90,7 @@ const Leaderboard = () => {
                             const isCurrentUser = user && user.email === player.email;
 
                             return (
-                                <motion.div 
+                                <Motion.div 
                                     key={index}
                                     initial={{ opacity: 0, x: -20 }}
                                     animate={{ opacity: 1, x: 0 }}
@@ -117,11 +120,11 @@ const Leaderboard = () => {
                                     <div className="col-span-2 text-right pr-4 text-[#a3e635] font-black font-mono text-xl">
                                         {player.xp || 0}
                                     </div>
-                                </motion.div>
+                                </Motion.div>
                             )
                         })
                     )}
-                </motion.div>
+                </Motion.div>
             </main>
         </div>
     );

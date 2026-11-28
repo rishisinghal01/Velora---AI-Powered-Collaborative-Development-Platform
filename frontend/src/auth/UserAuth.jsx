@@ -1,9 +1,7 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { UserContext } from '../context/user.context'
 
 const UserAuth = ({ children }) => {
-    const { user } = useContext(UserContext)
     const storedToken = localStorage.getItem('token')
     const storedUser = localStorage.getItem('user')
     const navigate = useNavigate()
