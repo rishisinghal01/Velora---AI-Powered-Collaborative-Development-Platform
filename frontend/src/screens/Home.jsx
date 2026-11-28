@@ -36,7 +36,7 @@ const Home = () => {
     function createProject(e) {
         e.preventDefault()
         axios.post('/projects/create', { name: projectName })
-            .then((res) => {
+            .then(() => {
                 setIsModalOpen(false);
                 setProjectName('');
                 fetchProjects();
@@ -68,7 +68,12 @@ const Home = () => {
                         {user ? user.email[0].toUpperCase() : 'U'}
                     </div>
                     <button
-                        onClick={() => {
+                        onClick={async () => {
+                            try {
+                                await axios.get('/users/logout');
+                            } catch {
+                                // Best-effort server token invalidation
+                            }
                             localStorage.removeItem('token');
                             localStorage.removeItem('user');
                             navigate('/login');

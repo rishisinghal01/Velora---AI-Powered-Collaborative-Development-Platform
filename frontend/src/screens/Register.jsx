@@ -1,9 +1,9 @@
-import React, { useState, useContext, useEffect } from "react";
+import React, { useState, useContext, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "../config/axios";
 import { UserContext } from "../context/user.context";
 import { ethers } from "ethers";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import metamaskIcon from '../assets/metamask.svg';
 import { useGoogleLogin } from '@react-oauth/google';
 
@@ -15,6 +15,23 @@ const Register = () => {
   const { setUser } = useContext(UserContext);
   const navigate = useNavigate();
 
+  const processGoogleAccessToken = useCallback((accessToken) => {
+      axios.post("/users/google-login", { accessToken })
+          .then((res) => {
+              localStorage.setItem("token", res.data.token);
+              localStorage.setItem("user", JSON.stringify(res.data.user));
+              setUser(res.data.user);
+              setSuccessMsg("Successfully authenticated with Google! Redirecting...");
+              setTimeout(() => {
+                  window.location.href = "/dashboard";
+              }, 1500);
+          })
+          .catch((err) => {
+              setError("Google authentication failed.");
+              console.log(err.response?.data || err.message);
+          });
+  }, [setUser]);
+
   useEffect(() => {
       // Check if we just returned from Google OAuth Redirect
       const hash = window.location.hash;
@@ -24,44 +41,11 @@ const Register = () => {
           if (accessToken) {
               // Clear the hash from the URL
               window.history.replaceState(null, null, window.location.pathname);
-              // Do the login
+              // Verify the Google token on the backend
               processGoogleAccessToken(accessToken);
           }
       }
-  }, []);
-
-  const processGoogleAccessToken = async (accessToken) => {
-      try {
-          const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { Authorization: `Bearer ${accessToken}` }
-          });
-          const userInfo = await res.json();
-          const email = userInfo.email;
-          
-          if (!email) {
-              setError("Could not get email from Google.");
-              return;
-          }
-
-          axios.post("/users/google-login", { email })
-              .then((res) => {
-                  localStorage.setItem("token", res.data.token);
-                  localStorage.setItem("user", JSON.stringify(res.data.user));
-                  setUser(res.data.user);
-                  setSuccessMsg("Successfully authenticated with Google! Redirecting...");
-                  setTimeout(() => {
-                      window.location.href = "/dashboard";
-                  }, 1500);
-              })
-              .catch((err) => {
-                  setError("Google authentication failed.");
-                  console.log(err.response?.data || err.message);
-              });
-      } catch (err) {
-          console.error(err);
-          setError("Failed to fetch Google user info.");
-      }
-  };
+  }, [processGoogleAccessToken]);
 
   const connectGoogle = useGoogleLogin({
       flow: 'implicit',
@@ -115,7 +99,12 @@ const Register = () => {
         const signer = await provider.getSigner();
         const address = await signer.getAddress();
 
-        const message = "Sign in to Velora IDE";
+        const nonceRes = await axios.get("/users/metamask-nonce", { params: { address } });
+        const message = nonceRes.data?.message;
+        if (!message) {
+            setError("Failed to retrieve MetaMask login nonce.");
+            return;
+        }
         const signature = await signer.signMessage(message);
 
         axios.post("/users/metamask-login", { address, signature })
@@ -156,7 +145,7 @@ const Register = () => {
       </div>
 
       {/* Register Card */}
-      <motion.div 
+      <Motion.div 
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
@@ -257,7 +246,7 @@ const Register = () => {
             Log in
           </Link>
         </p>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };
