@@ -4,48 +4,77 @@ import app from './app.js';
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import projectModel from './models/project.model.js'
+import projectModel from './models/project.model.js';
+import userModel from './models/user.model.js';
+import redisClient from './Services/redis.service.js';
 import { generateResult } from './Services/ai.service.js';
+
 const port = process.env.PORT || 3000;
 const server = http.createServer(app);
-const io = new Server(server,{
-    cors:'*',  
+const io = new Server(server, {
+    cors: {
+        origin: process.env.FRONTEND_URL || true,
+        credentials: true
+    }
 });
 
 app.set('io', io);
 
-io.use(async (socket, next) => {
+export const authenticateSocket = async (socket, next) => {
   try {
-    const token = socket.handshake.auth?.token || socket.handshake.authorization?.split(' ')[1];
+    const token =
+      socket.handshake.auth?.token ||
+      socket.handshake.headers?.authorization?.split(' ')[1];
     if (!token) return next(new Error("Authorization Error"));
+
+    const isBlacklisted = await redisClient.get(token);
+    if (isBlacklisted) return next(new Error("Authorization Error"));
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (!decoded) return next(new Error("Authorization Error"));
 
     socket.user = decoded;
 
-    const projectId = socket.handshake.query.projectId;
+    const projectId = socket.handshake.query?.projectId;
     if (projectId && projectId !== 'undefined') {
-        if(!mongoose.Types.ObjectId.isValid(projectId)){
-            return next(Error("Invalid projectid"))
+        if (!mongoose.Types.ObjectId.isValid(projectId)) {
+            return next(new Error("Invalid projectid"));
         }
-        socket.project = await projectModel.findById(projectId);
-        if (!socket.project) {
+
+        const project = await projectModel.findById(projectId);
+        if (!project) {
             return next(new Error("Project not found"));
         }
+
+        let userId = decoded.id || decoded._id;
+        if (!userId && decoded.email) {
+            const userDoc = await userModel.findOne({ email: decoded.email });
+            userId = userDoc?._id;
+        }
+
+        const isMember = userId && project.users.some(
+            (memberId) => memberId.toString() === userId.toString()
+        );
+        if (!isMember) {
+            return next(new Error("Unauthorized: Not a project member"));
+        }
+
+        socket.project = project;
     }
-    
-    next();
+
+    return next();
   } catch (err) {
-    next(err);
+    return next(err);
   }
-});
+};
+
+io.use(authenticateSocket);
 
 const roomUsers = new Map(); // roomId -> Map(socket.id -> user)
 
 io.on('connection', (socket) => {
   console.log('A user connected');
-  
+
   if (socket.project) {
       socket.roomid = socket.project._id.toString();
       socket.join(socket.roomid);
@@ -53,16 +82,16 @@ io.on('connection', (socket) => {
       if (!roomUsers.has(socket.roomid)) {
           roomUsers.set(socket.roomid, new Map());
       }
-      
+
       roomUsers.get(socket.roomid).set(socket.id, {
           _id: socket.user.id || socket.user._id,
           email: socket.user.email
       });
 
-      // Emit unique online users
-      const uniqueUsers = Array.from(new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values());
-      
-      // Use a slight timeout to ensure the client's listener is registered
+      const uniqueUsers = Array.from(
+          new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values()
+      );
+
       setTimeout(() => {
           io.to(socket.roomid).emit("online-users", uniqueUsers);
       }, 100);
@@ -70,27 +99,26 @@ io.on('connection', (socket) => {
 
   socket.on("project-message", async (data) => {
     try {
-      const message = data.message;
+      if (!socket.roomid || !socket.project) return;
+      const message = data?.message;
       if (!message) return;
 
-      // Save user's message to DB
       await projectModel.findByIdAndUpdate(socket.roomid, {
           $push: { messages: data }
       });
 
-      // unconditionally broadcast to others so they can see the user's prompt
       socket.broadcast.to(socket.roomid).emit("project-message", data);
 
       const aiIsPresentINMessage = typeof message === 'string' && message.includes("@ai");
 
       if (aiIsPresentINMessage) {
         const prompt = message.replace("@ai", "").trim();
-        
+
         let result;
         try {
           const project = await projectModel.findById(socket.roomid);
-          const currentFileTree = project.fileTree || {};
-          
+          const currentFileTree = project?.fileTree || {};
+
           let aiPrompt = prompt;
           if (Object.keys(currentFileTree).length > 0) {
               const condenseTree = (tree) => {
@@ -110,14 +138,13 @@ io.on('connection', (socket) => {
                   return newTree;
               };
               const condensedTree = condenseTree(currentFileTree);
-              
+
               aiPrompt = `[SYSTEM CONTEXT: The user is currently working on a project with the following file tree. Read this code to understand the context, fix errors, or add new features. IMPORTANT: You do not need to output the entire file tree again. Only output the files that you are modifying or creating. The system will automatically merge your output with the existing files.]\n\nCurrent File Tree:\n\`\`\`json\n${JSON.stringify(condensedTree)}\n\`\`\`\n\n[USER REQUEST]: ${prompt}\n\nCRITICAL RULE: Output a completely new JSON object from scratch starting with { and ending with }. The root of your JSON MUST contain a "text" key with your message to the user, and a "fileTree" key with your generated code. DO NOT attempt to append to the existing file tree.`;
           }
           result = await generateResult(aiPrompt);
         } catch (apiError) {
           console.error("AI Generation Error:", apiError.message);
-          import('fs').then(fs => fs.writeFileSync('ai_error.log', apiError.stack || apiError.message));
-          
+
           const fallbackMessage = {
             message: JSON.stringify({ text: "Sorry, the AI is currently experiencing high demand. Spikes are usually temporary. Please try again later." }),
             sender: {
@@ -125,7 +152,7 @@ io.on('connection', (socket) => {
                 email: 'Ai'
             }
           };
-          
+
           io.to(socket.roomid).emit('project-message', fallbackMessage);
           return;
         }
@@ -139,12 +166,10 @@ io.on('connection', (socket) => {
               }
           };
 
-          // Save AI's message to DB
           await projectModel.findByIdAndUpdate(socket.roomid, {
               $push: { messages: aiMessage }
           });
 
-          // send AI response back to everyone in the room
           io.to(socket.roomid).emit('project-message', aiMessage);
         } catch (dbError) {
           console.error("DB Update Error for AI message:", dbError);
@@ -155,8 +180,8 @@ io.on('connection', (socket) => {
     }
   });
 
-
   socket.on("file-tree-update", (data) => {
+    if (!socket.roomid || !socket.project) return;
     socket.broadcast.to(socket.roomid).emit("file-tree-update", data);
   });
 
@@ -165,9 +190,11 @@ io.on('connection', (socket) => {
     if (socket.project) {
         if (roomUsers.has(socket.roomid)) {
             roomUsers.get(socket.roomid).delete(socket.id);
-            const uniqueUsers = Array.from(new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values());
+            const uniqueUsers = Array.from(
+                new Map(Array.from(roomUsers.get(socket.roomid).values()).map(u => [u._id, u])).values()
+            );
             io.to(socket.roomid).emit("online-users", uniqueUsers);
-            
+
             if (roomUsers.get(socket.roomid).size === 0) {
                 roomUsers.delete(socket.roomid);
             }
@@ -177,6 +204,10 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(port, () => {
-  console.log(`Server is running in port ${port}`);
-});
+if (process.env.NODE_ENV !== 'test') {
+    server.listen(port, () => {
+        console.log(`Server is running in port ${port}`);
+    });
+}
+
+export { server, io };

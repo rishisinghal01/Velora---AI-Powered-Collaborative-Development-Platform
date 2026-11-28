@@ -1,168 +1,128 @@
-import projectModel from '../models/project.model.js'
-import mongoose from 'mongoose';
+import projectModel from "../models/project.model.js";
+import mongoose from "mongoose";
+
+const createHttpError = (message, statusCode) => {
+    const err = new Error(message);
+    err.statusCode = statusCode;
+    return err;
+};
+
+const assertValidObjectId = (id, fieldName) => {
+    if (!id) throw createHttpError(`${fieldName} is required`, 400);
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        throw createHttpError(`Invalid ${fieldName}`, 400);
+    }
+};
+
+const assertProjectMember = async (projectId, userId, { populateUsers = false } = {}) => {
+    assertValidObjectId(projectId, "projectId");
+    assertValidObjectId(userId, "userId");
+
+    const query = projectModel.findById(projectId);
+    if (populateUsers) query.populate("users");
+    const project = await query;
+
+    if (!project) {
+        throw createHttpError("Project not found", 404);
+    }
+
+    const isMember = project.users.some((member) => {
+        const memberId = member?._id ? member._id.toString() : member.toString();
+        return memberId === userId.toString();
+    });
+
+    if (!isMember) {
+        throw createHttpError("User does not belong to this project", 403);
+    }
+
+    return project;
+};
+
 export const createProject = async ({ name, userId }) => {
-    if (!name) throw new Error("Name is required");
-    if (!userId) throw new Error("UserId is required");
+    if (!name) throw createHttpError("Name is required", 400);
+    if (!userId) throw createHttpError("UserId is required", 400);
 
-    let project;
     try {
-
-        project = await projectModel.create({  // <-- add await
+        return await projectModel.create({
             name,
             users: [userId]
         });
-
-    }
-    catch (err) {
+    } catch (err) {
         if (err.code === 11000) {
-            throw new Error("Project name is already existx");
+            throw createHttpError("Project name already exists", 400);
         }
-        throw err
+        throw err;
     }
-    return project;
-}
-
-
-
+};
 
 export const getAllProjectByUserId = async ({ userId }) => {
     if (!userId) {
-        throw new Error("UserId is required");
+        throw createHttpError("UserId is required", 400);
     }
 
-    const alluserPorjects = await projectModel.find({
+    return await projectModel.find({
         users: userId
-    })
-    return alluserPorjects;
-
-}
-
+    });
+};
 
 export const addUserToProject = async ({ projectId, users, userId }) => {
-    if (!projectId) {
-        throw new Error("projectId is required")
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(projectId)) {
-        throw new Error("Invalid projectId")
-    }
-
     if (!users) {
-        throw new Error("users are required")
+        throw createHttpError("users are required", 400);
+    }
+    if (!Array.isArray(users) || users.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+        throw createHttpError("Invalid userId(s) in users array", 400);
     }
 
-    if (!Array.isArray(users) || users.some(userId => !mongoose.Types.ObjectId.isValid(userId))) {
-        throw new Error("Invalid userId(s) in users array")
+    await assertProjectMember(projectId, userId);
+
+    return await projectModel.findOneAndUpdate(
+        { _id: projectId },
+        { $addToSet: { users: { $each: users } } },
+        { new: true }
+    );
+};
+
+export const getProjectById = async ({ projectId, userId }) => {
+    return await assertProjectMember(projectId, userId, { populateUsers: true });
+};
+
+export const updateFileTree = async ({ projectId, fileTree, userId }) => {
+    if (!fileTree || typeof fileTree !== "object") {
+        throw createHttpError("fileTree is required", 400);
     }
 
-    if (!userId) {
-        throw new Error("userId is required")
-    }
+    await assertProjectMember(projectId, userId);
 
-    if (!mongoose.Types.ObjectId.isValid(userId)) {
-        throw new Error("Invalid userId")
-    }
-    const project = projectModel.findOne({
-        _id: projectId,
-        users: userId
-    })
-
-    if (!project) {
-        throw new Error("User is not belong to this project")
-    }
-    const updatedProject = await projectModel.findOneAndUpdate({
-        _id: projectId
-    }, {
-        $addToSet: {
-            users: {
-                $each: users
-            }
-        }
-    }, {
-        new: true
-    })
-
-    return updatedProject;
-}
-export const getProjectById = async ({ projectId }) => {
-    if (!projectId) throw new Error("projectId is required");
-    if (!mongoose.Types.ObjectId.isValid(projectId)) throw new Error("Invalid projectId");
-
-    const project = await projectModel.findOne({ _id: projectId }).populate("users"); // ✅ correct field name
-    return project;
-}
-
-export const updateFileTree = async ({ projectId, fileTree }) => {
-    if (!projectId) {
-        throw new Error("projectId is required")
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(projectId)) {
-        throw new Error("Invalid projectId")
-    }
-
-    if (!fileTree) {
-        throw new Error("fileTree is required")
-    }
-
-    const project = await projectModel.findOneAndUpdate({
-        _id: projectId
-    }, {
-        fileTree
-    }, {
-        new: true
-    })
-
-    return project;
-}
+    return await projectModel.findOneAndUpdate(
+        { _id: projectId },
+        { fileTree },
+        { new: true }
+    );
+};
 
 export const removeUserFromProject = async ({ projectId, userIdToRemove, userId }) => {
-    if (!projectId) throw new Error("projectId is required");
-    if (!mongoose.Types.ObjectId.isValid(projectId)) throw new Error("Invalid projectId");
-    if (!userIdToRemove) throw new Error("userIdToRemove is required");
-    if (!mongoose.Types.ObjectId.isValid(userIdToRemove)) throw new Error("Invalid userIdToRemove");
-    if (!userId) throw new Error("userId is required");
-    if (!mongoose.Types.ObjectId.isValid(userId)) throw new Error("Invalid userId");
+    assertValidObjectId(userIdToRemove, "userIdToRemove");
+    await assertProjectMember(projectId, userId);
 
-    const project = await projectModel.findOne({
-        _id: projectId,
-        users: userId
-    });
-
-    if (!project) {
-        throw new Error("User does not belong to this project");
-    }
-
-    const updatedProject = await projectModel.findOneAndUpdate({
-        _id: projectId
-    }, {
-        $pull: {
-            users: userIdToRemove
-        }
-    }, {
-        new: true
-    }).populate("users");
-
-    return updatedProject;
-}
+    return await projectModel.findOneAndUpdate(
+        { _id: projectId },
+        { $pull: { users: userIdToRemove } },
+        { new: true }
+    ).populate("users");
+};
 
 export const deleteProject = async ({ projectId, userId }) => {
-    if (!projectId) throw new Error("projectId is required");
-    if (!mongoose.Types.ObjectId.isValid(projectId)) throw new Error("Invalid projectId");
-    if (!userId) throw new Error("userId is required");
-
-    const project = await projectModel.findOne({
-        _id: projectId,
-        users: userId
-    });
-
-    if (!project) {
-        throw new Error("User does not belong to this project");
-    }
-
+    const project = await assertProjectMember(projectId, userId);
     await projectModel.findByIdAndDelete(projectId);
     return project;
-}
+};
 
-
-export default { createProject, getAllProjectByUserId, addUserToProject, getProjectById, updateFileTree, removeUserFromProject, deleteProject };
+export default {
+    createProject,
+    getAllProjectByUserId,
+    addUserToProject,
+    getProjectById,
+    updateFileTree,
+    removeUserFromProject,
+    deleteProject
+};
