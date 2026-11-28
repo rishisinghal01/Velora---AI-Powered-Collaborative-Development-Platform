@@ -60,10 +60,13 @@ Modern software development is heavily fragmented. Developers lose countless hou
 - **Deploy to Web3:** Click one button to push your entire project bundle to IPFS via Pinata for decentralized hosting.
 
 ### 🏆 Web3 Gated C++ Practice Arena
-- **MetaMask Authentication:** Connect your crypto wallet to get a `@velora.web3` decentralized identity.
-- Exclusive access to a curated LeetCode-style C++ Practice Arena.
+- **MetaMask Authentication:** Connect your crypto wallet (nonce-verified signature flow) to get a `@velora.web3` decentralized identity.
+- Exclusive access to a curated LeetCode-style C++ Practice Arena (`class Solution` snippets evaluated via **Gemini AI-assisted simulation**, rather than a local C++ driver harness).
 - **AI Bug Fixer:** If your solution fails the test cases, one click lets the AI diagnose the bug and patch your code automatically.
-- **Gamified Leaderboard:** Earn XP based on problem difficulty (Easy, Medium, Hard) and climb the real-time global Web3 leaderboard.
+- **Gamified Leaderboard:** Earn server-verified XP based on problem difficulty (Easy, Medium, Hard) and climb the real-time global Web3 leaderboard.
+
+### 🔒 Sandboxed File Execution
+- Single-file `.js` and `.cpp` runs from the IDE use an isolated **Piston sandbox API** (`PISTON_API_URL`) instead of executing untrusted code on the host server, alongside browser-side **WebContainers** for full Node.js apps.
 
 <div align="center">
   <img src="./public/media__1777397574039.png" alt="Velora Practice Arena" width="850" style="border-radius: 12px; margin-top: 10px;" />

@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useContext } from 'react';
 import Editor from '@monaco-editor/react';
 import { UserContext } from '../context/user.context';
 import { Link } from 'react-router-dom';
 import axios from '../config/axios';
 import Markdown from 'markdown-to-jsx';
 import problemsData from '../data/problems.json';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import metamaskIcon from '../assets/metamask.svg';
 import { playSuccessSound, playErrorSound, playClickSound } from '../utils/sounds';
 
@@ -71,8 +71,10 @@ const Practice = () => {
         const output = (res.data.output || "").trim();
         const error = res.data.error || res.data.stderr;
         const expectedTrimmed = tc.expected.trim();
-        
-        const passed = !error && output === expectedTrimmed;
+
+        const passed = typeof res.data.passed === "boolean"
+          ? res.data.passed && !error
+          : !error && output === expectedTrimmed;
         if (!passed) passedAll = false;
 
         results.push({
@@ -162,7 +164,7 @@ Return ONLY the JSON.
         setCode(parsed.code);
         setActiveTab('testcases');
         setTestResults(null); 
-      } catch (parseErr) {
+      } catch {
         setAiFeedback(aiResponse); 
       }
     } catch (err) {
@@ -179,31 +181,31 @@ Return ONLY the JSON.
   if (!isWeb3User) {
     return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-[#09090b] text-white p-6">
-            <motion.div 
+            <Motion.div 
                initial={{ opacity: 0, scale: 0.8 }}
                animate={{ opacity: 1, scale: 1 }}
                transition={{ duration: 0.5 }}
                className="w-24 h-24 bg-yellow-500/10 rounded-full flex items-center justify-center mb-6"
             >
                 <i className="ri-lock-2-fill text-5xl text-yellow-500 drop-shadow-[0_0_15px_rgba(234,179,8,0.5)]"></i>
-            </motion.div>
-            <motion.h1 
+            </Motion.div>
+            <Motion.h1 
                initial={{ opacity: 0, y: 20 }}
                animate={{ opacity: 1, y: 0 }}
                transition={{ duration: 0.5, delay: 0.1 }}
                className="text-4xl font-black mb-4"
             >
                Web3 Access Required
-            </motion.h1>
-            <motion.p 
+            </Motion.h1>
+            <Motion.p 
                initial={{ opacity: 0, y: 20 }}
                animate={{ opacity: 1, y: 0 }}
                transition={{ duration: 0.5, delay: 0.2 }}
                className="text-gray-400 max-w-lg text-center mb-8"
             >
                 The Practice Arena is exclusively for Web3 developers. You must connect your MetaMask wallet to participate, run code, and earn XP.
-            </motion.p>
-            <motion.div 
+            </Motion.p>
+            <Motion.div 
                initial={{ opacity: 0, y: 20 }}
                animate={{ opacity: 1, y: 0 }}
                transition={{ duration: 0.5, delay: 0.3 }}
@@ -216,7 +218,7 @@ Return ONLY the JSON.
                     <img src={metamaskIcon} alt="MetaMask" className="w-4 h-4" />
                     Connect MetaMask
                 </Link>
-            </motion.div>
+            </Motion.div>
         </div>
     );
   }
@@ -240,7 +242,7 @@ Return ONLY the JSON.
           </Link>
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-[#a3e635] flex items-center justify-center text-black font-extrabold text-sm">V</div>
-            <span className="font-bold tracking-wide">Practice Arena <span className="text-[#a3e635] uppercase text-[10px] ml-2 px-2 py-0.5 border border-[#a3e635] rounded-full">C++ Edition</span></span>
+            <span className="font-bold tracking-wide">Practice Arena <span className="text-[#a3e635] uppercase text-[10px] ml-2 px-2 py-0.5 border border-[#a3e635] rounded-full">C++ Edition · AI Evaluated</span></span>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -455,13 +457,13 @@ Return ONLY the JSON.
       {/* Problem Selection Modal */}
       <AnimatePresence>
       {isModalOpen && (
-        <motion.div 
+        <Motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-6"
         >
-            <motion.div 
+            <Motion.div 
                 initial={{ scale: 0.95, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.95, y: 20 }}
@@ -539,8 +541,8 @@ Return ONLY the JSON.
                         </div>
                     )}
                 </div>
-            </motion.div>
-        </motion.div>
+            </Motion.div>
+        </Motion.div>
       )}
       </AnimatePresence>
 
