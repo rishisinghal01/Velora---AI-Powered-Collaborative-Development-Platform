@@ -1,13 +1,13 @@
-import projectModel from '../models/project.model.js';
 import projectService from '../Services/project.service.js';
 import { validationResult } from 'express-validator';
 import userModel from '../models/user.model.js';
-import { response } from 'express';
 import fs from 'fs/promises';
-import { exec } from 'child_process';
 import path from 'path';
 import os from 'os';
 import { generateResult, generateDocResult } from '../Services/ai.service.js';
+import { executeSandboxedCode } from '../Services/execution.service.js';
+import { getProblemByTitle } from '../Services/problems.service.js';
+import redisClient from '../Services/redis.service.js';
 import FormData from 'form-data';
 import axios from 'axios';
 import fsSync from 'fs';
@@ -18,144 +18,194 @@ const aiErrorResponse = (res, err, fallbackMessage) => {
     return res.status(status).json({ error: message });
 };
 
+const getAuthenticatedUserId = async (req) => {
+    if (req.user?.id || req.user?._id) {
+        return req.user.id || req.user._id;
+    }
+    const loggedInUser = await userModel.findOne({ email: req.user?.email });
+    if (!loggedInUser) {
+        const err = new Error("Authenticated user not found");
+        err.statusCode = 401;
+        throw err;
+    }
+    return loggedInUser._id;
+};
+
 export const createProject = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).send({ errors: errors.array() })
-
+        return res.status(400).send({ errors: errors.array() });
     }
 
     try {
-
         const { name } = req.body;
-        const loggedInUser = await userModel.findOne({ email: req.user.email });
-        const userId = loggedInUser._id;
-        const newproject = await projectService.createProject({ name, userId })
-        res.status(200).json(newproject);
+        const userId = await getAuthenticatedUserId(req);
+        const newproject = await projectService.createProject({ name, userId });
+        return res.status(200).json(newproject);
+    } catch (err) {
+        return res.status(err.statusCode || 400).send(err.message);
     }
-
-
-    catch (err) {
-        res.status(400).send(err.message);
-    }
-
-
-}
+};
 
 export const getAllProject = async (req, res) => {
     try {
-        const loggedInUser = await userModel.findOne({ email: req.user.email });
-        const userrId = loggedInUser._id;
-        const alluserPorjects = await projectService.getAllProjectByUserId({
-            userId: userrId,
-        })
+        const userId = await getAuthenticatedUserId(req);
+        const alluserPorjects = await projectService.getAllProjectByUserId({ userId });
         return res.status(200).json({
             projects: alluserPorjects
-        })
-    }
-    catch (err) {
+        });
+    } catch (err) {
         console.log(err.message);
-        res.status(400).json({ error: err.message })
+        return res.status(err.statusCode || 400).json({ error: err.message });
     }
-}
+};
 
 export const addUserToProject = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() })
+        return res.status(400).json({ errors: errors.array() });
     }
-    try{
-         const {projectId,users}=req.body;
-
-         const loggedInUser=await userModel.findOne({email:req.user.email});
-
-         const project=await projectService.addUserToProject({
-            projectId,users,userId:loggedInUser._id
-         })
-            return res.status(200).json({
-            project,
-        })
-
-    }
-    catch(err){
+    try {
+        const { projectId, users } = req.body;
+        const userId = await getAuthenticatedUserId(req);
+        const project = await projectService.addUserToProject({
+            projectId,
+            users,
+            userId
+        });
+        return res.status(200).json({ project });
+    } catch (err) {
         console.log(err.message);
-        res.status(400).json({errors:err.message});
+        return res.status(err.statusCode || 400).json({ errors: err.message });
     }
-}
+};
+
 export const getProjectByyId = async (req, res) => {
     const { projectId } = req.params;
     try {
-        const project = await projectService.getProjectById({ projectId });
+        const userId = await getAuthenticatedUserId(req);
+        const project = await projectService.getProjectById({ projectId, userId });
         return res.status(200).json({ project });
     } catch (err) {
         console.log(err);
-        res.status(400).json({ error: err.message });
+        return res.status(err.statusCode || 400).json({ error: err.message });
     }
-}
-
+};
 
 export const updateFileTree = async (req, res) => {
     const errors = validationResult(req);
-
     if (!errors.isEmpty()) {
         return res.status(400).json({ errors: errors.array() });
     }
 
     try {
-
         const { projectId, fileTree } = req.body;
-
+        const userId = await getAuthenticatedUserId(req);
         const project = await projectService.updateFileTree({
             projectId,
-            fileTree
-        })
+            fileTree,
+            userId
+        });
 
-        return res.status(200).json({
-            project
-        })
-
+        return res.status(200).json({ project });
     } catch (err) {
-        console.log(err)
-        res.status(400).json({ error: err.message })
+        console.log(err);
+        return res.status(err.statusCode || 400).json({ error: err.message });
     }
-
-}
+};
 
 export const removeUserFromProject = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() })
+        return res.status(400).json({ errors: errors.array() });
     }
-    try{
-         const {projectId, userIdToRemove} = req.body;
-         const loggedInUser = await userModel.findOne({email:req.user.email});
-
-         const project = await projectService.removeUserFromProject({
-            projectId, userIdToRemove, userId:loggedInUser._id
-         })
-         return res.status(200).json({ project })
-    }
-    catch(err){
+    try {
+        const { projectId, userIdToRemove } = req.body;
+        const userId = await getAuthenticatedUserId(req);
+        const project = await projectService.removeUserFromProject({
+            projectId,
+            userIdToRemove,
+            userId
+        });
+        return res.status(200).json({ project });
+    } catch (err) {
         console.log(err.message);
-        res.status(400).json({error:err.message});
+        return res.status(err.statusCode || 400).json({ error: err.message });
     }
-}
+};
+
+export const sanitizeTreeKey = (key) => {
+    if (
+        typeof key !== 'string' ||
+        key.length === 0 ||
+        key === '.' ||
+        key === '..' ||
+        key.includes('/') ||
+        key.includes('\\') ||
+        key.includes('\0')
+    ) {
+        const err = new Error(`Invalid file or directory name: ${String(key)}`);
+        err.statusCode = 400;
+        throw err;
+    }
+    return key;
+};
+
+export const writeTreeToDisk = async (tree, currentPath, rootDir = currentPath) => {
+    if (!tree || typeof tree !== 'object' || Array.isArray(tree)) {
+        const err = new Error('Invalid fileTree structure');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const resolvedRoot = path.resolve(rootDir);
+
+    for (const rawKey of Object.keys(tree)) {
+        const safeKey = sanitizeTreeKey(rawKey);
+        const item = tree[rawKey];
+        if (!item || typeof item !== 'object') continue;
+
+        const fullPath = path.resolve(currentPath, safeKey);
+        if (!fullPath.startsWith(resolvedRoot + path.sep)) {
+            const err = new Error(`Path traversal detected for key: ${rawKey}`);
+            err.statusCode = 400;
+            throw err;
+        }
+
+        if (item.file) {
+            await fs.writeFile(fullPath, typeof item.file.contents === 'string' ? item.file.contents : "");
+        } else if (item.directory) {
+            await fs.mkdir(fullPath, { recursive: true });
+            await writeTreeToDisk(item.directory, fullPath, resolvedRoot);
+        }
+    }
+};
 
 export const executeCode = async (req, res) => {
     try {
-        const { language, code, input, isPractice, problemTitle, testcase, expected } = req.body;
+        const { language, code, input, isPractice, problemTitle } = req.body;
 
         if (isPractice) {
-            // Use AI to simulate LeetCode execution since we don't have driver stubs for 300 problems
-            const prompt = `You are a C++ execution engine evaluating a solution for the problem "${problemTitle}".
+            const problem = getProblemByTitle(problemTitle);
+            if (!problem) {
+                return res.status(400).json({ error: "Unknown practice problem" });
+            }
+
+            const testCaseIndex = problem.testCases.findIndex((tc) => tc.input === input);
+            if (testCaseIndex === -1) {
+                return res.status(400).json({ error: "Invalid test case for problem" });
+            }
+
+            const canonicalTestCase = problem.testCases[testCaseIndex];
+            const prompt = `You are a C++ evaluation engine analyzing a solution for the problem "${problem.title}".
 Here is the user's C++ code (a class Solution without a main function):
 \`\`\`cpp
 ${code}
 \`\`\`
 The input test case is:
-${input}
+${canonicalTestCase.input}
 The expected output is:
-${expected}
+${canonicalTestCase.expected}
 
 Determine if the code logic correctly produces the expected output. Also consider typical edge cases and compilation syntax.
 Respond strictly in this JSON format:
@@ -176,86 +226,40 @@ Do not include markdown blocks around the JSON. Return only the JSON object.`;
                     "Practice AI evaluation failed. Please try again."
                 );
             }
+
             try {
                 const cleanJson = aiResponse.replace(/^```json\s*/, "").replace(/\s*```$/, "");
                 const parsed = JSON.parse(cleanJson);
-                
-                // If it passed, force output to match expected perfectly to satisfy the frontend check
-                const finalOutput = parsed.passed ? expected.trim() : parsed.output;
-                
+                const passed = Boolean(parsed.passed) && !parsed.error;
+
+                if (passed) {
+                    const userId = await getAuthenticatedUserId(req);
+                    const proofKey = `practice:passed:${userId}:${problem.title}`;
+                    await redisClient.sadd(proofKey, String(testCaseIndex));
+                    await redisClient.expire(proofKey, 900);
+                }
+
                 return res.status(200).json({
-                    output: finalOutput,
-                    stderr: parsed.error || ""
+                    output: typeof parsed.output === "string" ? parsed.output : String(parsed.output ?? ""),
+                    stderr: parsed.error || "",
+                    passed
                 });
-            } catch (e) {
+            } catch {
                 return res.status(200).json({
                     output: "",
-                    stderr: "AI Engine failed to parse the result: " + aiResponse
+                    stderr: "AI Engine failed to parse the result: " + aiResponse,
+                    passed: false
                 });
             }
         }
-        
-        if (!language || !code) {
-            return res.status(400).json({ error: "Language and code are required" });
-        }
 
-        const tempDir = path.join(os.tmpdir(), 'velora-execute-temp');
-        await fs.mkdir(tempDir, { recursive: true });
-
-        const fileId = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-        let filename;
-        let command;
-        let inFilename = `${fileId}.in`;
-        let inPath = path.join(tempDir, inFilename);
-
-        // Write the custom input to a temp file
-        await fs.writeFile(inPath, input || "");
-
-        if (language === 'javascript') {
-            filename = `${fileId}.js`;
-            const filePath = path.join(tempDir, filename);
-            await fs.writeFile(filePath, code);
-            command = `node ${filePath} < ${inPath}`;
-        } else if (language === 'cpp') {
-            filename = `${fileId}.cpp`;
-            const outFilename = `${fileId}.out`;
-            const filePath = path.join(tempDir, filename);
-            const outPath = path.join(tempDir, outFilename);
-            await fs.writeFile(filePath, code);
-            command = `g++ ${filePath} -o ${outPath} && ${outPath} < ${inPath}`;
-        } else {
-            // cleanup if invalid
-            fs.unlink(inPath).catch(e => console.error(e));
-            return res.status(400).json({ error: "Unsupported language" });
-        }
-
-        exec(command, { timeout: 10000 }, (error, stdout, stderr) => {
-            // Cleanup files asynchronously
-            fs.unlink(inPath).catch(e => console.error(e));
-            
-            if (language === 'javascript') {
-                fs.unlink(path.join(tempDir, filename)).catch(e => console.error(e));
-            } else if (language === 'cpp') {
-                fs.unlink(path.join(tempDir, filename)).catch(e => console.error(e));
-                fs.unlink(path.join(tempDir, `${fileId}.out`)).catch(e => console.error(e));
-            }
-
-            if (error) {
-                let errMsg = error.message;
-                if (error.killed) {
-                    errMsg = "Execution timed out (10s limit) or program crashed.";
-                }
-                
-                // Return 200 even for execution errors so frontend can easily display them
-                return res.status(200).json({ error: errMsg, stderr: stderr, output: stdout });
-            }
-            res.status(200).json({ output: stdout, stderr });
-        });
+        const result = await executeSandboxedCode({ language, code, input });
+        return res.status(200).json(result);
     } catch (err) {
         console.error(err);
-        res.status(500).json({ error: err.message });
+        return res.status(err.statusCode || 500).json({ error: err.message });
     }
-}
+};
 
 export const deleteProject = async (req, res) => {
     try {
@@ -349,28 +353,14 @@ Return ONLY the raw Markdown content. Do not wrap it in \`\`\`markdown or \`\`\`
 }
 
 export const deployToIPFS = async (req, res) => {
+    const tempDir = path.join(os.tmpdir(), `deploy-${Date.now()}-${Math.floor(Math.random() * 10000)}`);
     try {
         const { fileTree } = req.body;
         if (!fileTree) return res.status(400).json({ error: "fileTree is required" });
         if (!process.env.PINATA_JWT) return res.status(500).json({ error: "PINATA_JWT is not configured in backend .env" });
 
-        const tempDir = path.join(os.tmpdir(), `deploy-${Date.now()}`);
         await fs.mkdir(tempDir, { recursive: true });
-
-        const writeTreeToDisk = async (tree, currentPath) => {
-            for (const key in tree) {
-                const item = tree[key];
-                const fullPath = path.join(currentPath, key);
-                if (item.file) {
-                    await fs.writeFile(fullPath, item.file.contents || "");
-                } else if (item.directory) {
-                    await fs.mkdir(fullPath, { recursive: true });
-                    await writeTreeToDisk(item.directory, fullPath);
-                }
-            }
-        };
-
-        await writeTreeToDisk(fileTree, tempDir);
+        await writeTreeToDisk(fileTree, tempDir, tempDir);
 
         const formData = new FormData();
         const appendFilesToFormData = async (currentPath, basePath) => {
@@ -379,7 +369,7 @@ export const deployToIPFS = async (req, res) => {
                 const fullPath = path.join(currentPath, item.name);
                 const relativePath = path.relative(basePath, fullPath);
                 const pinataPath = `project/${relativePath}`;
-                
+
                 if (item.isDirectory()) {
                     await appendFilesToFormData(fullPath, basePath);
                 } else {
@@ -400,15 +390,14 @@ export const deployToIPFS = async (req, res) => {
             }
         });
 
-        await fs.rm(tempDir, { recursive: true, force: true }).catch(console.error);
-
-        res.status(200).json({ 
-            cid: response.data.IpfsHash, 
-            url: `https://gateway.pinata.cloud/ipfs/${response.data.IpfsHash}` 
+        return res.status(200).json({
+            cid: response.data.IpfsHash,
+            url: `https://gateway.pinata.cloud/ipfs/${response.data.IpfsHash}`
         });
-
     } catch (err) {
         console.error("IPFS Deploy Error:", err.response?.data || err.message);
-        res.status(500).json({ error: "Failed to deploy to IPFS" });
+        return res.status(err.statusCode || 500).json({ error: err.statusCode === 400 ? err.message : "Failed to deploy to IPFS" });
+    } finally {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
     }
-}
+};
